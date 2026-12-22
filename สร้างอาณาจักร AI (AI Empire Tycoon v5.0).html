@@ -1,0 +1,2426 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0b0f19">
+    <title>สร้างอาณาจักร AI (AI Empire Tycoon v5.0)</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f19'/%3E%3Crect x='5' y='5' width='54' height='54' rx='10' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Ctext x='32' y='41' font-family='sans-serif' font-weight='bold' font-size='26' fill='%2338bdf8' text-anchor='middle'%3EAI%3C/text%3E%3C/svg%3E">
+
+    <!-- Fonts & Libraries -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Orbitron:wght@600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0b0f19;
+            font-family: 'Kanit', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Single Root Landscape Stage */
+        #stage {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #87ceeb;
+            transform-origin: top left;
+        }
+
+        #canvas-wrap {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        #canvas-wrap canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .hud-glass {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+        }
+
+        .btn-press {
+            transition: transform 0.06s ease;
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-press:active {
+            transform: translateY(1.5px);
+            box-shadow: 0 0.5px 0 rgba(0, 0, 0, 0.35);
+        }
+
+        /* Dynamic Free-Thumb Virtual Joystick */
+        #joy-base {
+            position: absolute;
+            width: 96px;
+            height: 96px;
+            margin-left: -48px;
+            margin-top: -48px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.16);
+            border: 2px solid rgba(255, 255, 255, 0.48);
+            z-index: 20;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.15s ease;
+        }
+        #joy-knob {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.92);
+            border: 2.5px solid #0ea5e9;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            transform: translate(0px, 0px);
+            pointer-events: none;
+        }
+
+        /* Roblox Jump Button */
+        #btn-jump {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.68);
+            border: 2.5px solid rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: transform 0.08s ease, background 0.1s ease;
+        }
+        #btn-jump:active {
+            transform: scale(0.92);
+            background: rgba(56, 189, 248, 0.75);
+        }
+
+        /* Compact Cash Float */
+        .cash-float {
+            animation: cashPop 0.65s ease-out forwards;
+            font-family: 'Orbitron', sans-serif;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+        }
+        @keyframes cashPop {
+            0% { opacity: 0; transform: translateY(4px) scale(0.9); }
+            25% { opacity: 1; transform: translateY(0px) scale(1); }
+            100% { opacity: 0; transform: translateY(-14px) scale(0.95); }
+        }
+
+        .toast-pill {
+            animation: toastAnim 1.8s ease forwards;
+        }
+        @keyframes toastAnim {
+            0% { opacity: 0; transform: translateY(4px); }
+            14% { opacity: 1; transform: translateY(0); }
+            84% { opacity: 1; }
+            100% { opacity: 0; transform: translateY(-6px); }
+        }
+
+        /* Interactive Assembly Animations */
+        @keyframes partSlideIn {
+            0% { opacity: 0; transform: translateY(-28px) scale(1.18); }
+            70% { opacity: 1; transform: translateY(3px) scale(0.98); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .anim-slide-in {
+            animation: partSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes screwSpin {
+            0% { transform: rotate(0deg) scale(1.25); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        .anim-screw-spin {
+            animation: screwSpin 0.32s ease-out forwards;
+        }
+
+        @keyframes flashSuccess {
+            0% { opacity: 0.75; }
+            100% { opacity: 0; }
+        }
+        .anim-flash {
+            animation: flashSuccess 0.55s ease-out forwards;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
+            50% { box-shadow: 0 0 0 8px rgba(56, 189, 248, 0); }
+        }
+        .pulse-glow {
+            animation: pulseGlow 1.2s infinite;
+        }
+
+        #title-screen {
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        #title-screen.is-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+        ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.55); border-radius: 99px; }
+    </style>
+</head>
+<body>
+
+    <!-- SINGLE LANDSCAPE CONTAINER: ALL GAME ELEMENTS LIVE INSIDE #stage -->
+    <div id="stage">
+        <!-- 3D Three.js Canvas -->
+        <div id="canvas-wrap"></div>
+
+        <!-- Visual Dynamic Joystick -->
+        <div id="joy-base" style="left: 70px; top: calc(100% - 70px); opacity: 0.72;">
+            <div id="joy-knob"></div>
+        </div>
+
+        <!-- ==================== TITLE SCREEN OVERLAY ==================== -->
+        <div id="title-screen" class="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-[3px] p-4">
+            <div class="bg-slate-900/92 backdrop-blur-md border border-sky-400/50 rounded-2xl px-7 py-5 max-w-md w-full text-center shadow-2xl">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[10px] font-semibold mb-2">
+                    <span>v5.0</span><span>•</span><span>3D AI EMPIRE TYCOON</span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">สร้างอาณาจักร AI</h1>
+                <p class="text-[11px] text-slate-300 mt-1 mb-4">สั่งอะไหล่ • โดรนส่งของ • ขันน็อตประกอบคอม • พัฒนา AI ให้นักธุรกิจ • จ้างพนักงาน</p>
+
+                <button id="btn-start" onclick="startGame()" class="btn-press w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-emerald-400 hover:from-sky-300 hover:to-emerald-300 text-slate-950 font-bold text-[15px] shadow-lg mb-3">
+                    ▶ เริ่มเล่น
+                </button>
+
+                <div class="text-[10px] text-slate-300">
+                    🕹️ ลากซ้าย / WASD เดิน • 🔄 ลากขวา หมุนกล้อง • 🤏 2 นิ้ว ซูม • ⬆️ Space กระโดด
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== TOP HUD BAR ==================== -->
+        <!-- Top-Left: Cash, Income, TFLOPS, Rank + Delivery Queue Pill -->
+        <div class="absolute top-2 left-2.5 z-20 flex flex-col items-start gap-1.5 pointer-events-none">
+            <div class="relative hud-glass rounded-full px-3 py-1 flex items-center gap-2 text-white text-[11px] font-semibold">
+                <span id="hud-money" class="text-emerald-300 font-bold text-[12px]" style="font-family:'Orbitron',sans-serif;">฿400</span>
+                <span class="text-slate-500">|</span>
+                <span id="hud-income" class="text-slate-200">+฿12/วิ</span>
+                <span class="text-slate-500">|</span>
+                <span id="hud-tflops" class="text-sky-300">1.0 TF</span>
+                <span class="text-slate-500">|</span>
+                <span id="hud-rank" class="text-amber-300">#50</span>
+                <div id="cash-float-anchor" class="absolute left-full top-1/2 -translate-y-1/2 ml-2 flex flex-col items-start pointer-events-none"></div>
+            </div>
+            <!-- Live Delivery Queue Timer Pill -->
+            <div id="hud-delivery-pill" class="hidden hud-glass rounded-full px-2.5 py-0.5 flex items-center gap-1.5 text-[10px] text-amber-200 border-amber-400/50">
+                <span>🚁 กำลังส่ง:</span>
+                <span id="hud-delivery-text" class="font-bold text-white">-</span>
+            </div>
+        </div>
+
+        <!-- Top-Center: Currently Held Item Pill -->
+        <div id="held-pill" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-30 hud-glass rounded-full px-3 py-1 flex items-center gap-2 text-[11px] text-white border-amber-400/70">
+            <span class="text-amber-300 font-bold">ถืออยู่:</span>
+            <span id="held-label" class="font-semibold">-</span>
+            <button onclick="storeHeldToShelf()" class="btn-press px-2 py-0.5 rounded-full bg-slate-700 hover:bg-slate-600 text-[10px] text-sky-200 font-bold">เก็บลงชั้น</button>
+        </div>
+
+        <!-- Top-Right: Compact Action Buttons -->
+        <div class="absolute top-2 right-2.5 z-20 flex items-center gap-1">
+            <button onclick="toggleModal('shop')" class="btn-press rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 px-2 py-1 text-[11px] font-bold">🛒 สั่งของ</button>
+            <button onclick="toggleModal('shelf')" class="btn-press rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 px-2 py-1 text-[11px] font-bold">🗄️ ชั้นวาง (<span id="hud-shelf-cnt">0</span>)</button>
+            <button onclick="toggleModal('ai')" class="btn-press rounded-lg bg-purple-500 hover:bg-purple-400 text-white px-2 py-1 text-[11px] font-bold">🧠 พัฒนา AI</button>
+            <button onclick="toggleModal('staff')" class="btn-press rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-2 py-1 text-[11px] font-bold">👥 พนักงาน</button>
+            <button onclick="toggleModal('settings')" class="hud-glass btn-press rounded-lg text-slate-100 px-2 py-1 text-[11px] font-bold" title="ตั้งค่า">⚙️</button>
+            <button onclick="toggleFullscreen()" class="hud-glass btn-press rounded-lg text-sky-300 px-2 py-1 text-[11px] font-bold" title="เต็มจอ">⛶</button>
+        </div>
+
+        <!-- Right-Edge Compact Zoom Buttons -->
+        <div class="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5">
+            <button onclick="zoomStep(-2.5)" class="hud-glass btn-press w-8 h-8 rounded-lg text-white font-bold text-sm flex items-center justify-center hover:bg-slate-700" title="ซูมเข้า">+</button>
+            <button onclick="zoomStep(2.5)" class="hud-glass btn-press w-8 h-8 rounded-lg text-white font-bold text-sm flex items-center justify-center hover:bg-slate-700" title="ซูมออก">−</button>
+        </div>
+
+        <!-- Bottom-Right: Contextual Action + Jump Button -->
+        <div class="absolute bottom-3.5 right-3.5 z-30 flex items-end gap-2.5">
+            <div class="flex flex-col items-end gap-1.5">
+                <div id="context-slot"></div>
+            </div>
+            <button id="btn-jump" onpointerdown="event.stopPropagation(); triggerJump();" aria-label="กระโดด">
+                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Toast Box -->
+        <div id="toast-box" class="absolute top-12 left-1/2 -translate-x-1/2 z-40 pointer-events-none"></div>
+
+        <!-- ==================== MODAL: VISUAL PC PARTS SHOP ==================== -->
+        <div id="modal-shop" class="absolute inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3">
+            <div class="bg-slate-900/95 border border-sky-400/70 rounded-xl w-full max-w-2xl max-h-[88%] flex flex-col text-white shadow-2xl overflow-hidden">
+                <div class="px-3.5 py-2 bg-slate-800/90 flex items-center justify-between border-b border-slate-700 shrink-0">
+                    <span class="font-bold text-[12px] text-sky-300">🛒 ร้านอะไหล่คอม (โดรนส่งของตามคูลดาวน์)</span>
+                    <button onclick="closeModals()" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-rose-500 text-[11px] font-bold">✕ ปิด</button>
+                </div>
+                <div class="p-2.5 grid grid-cols-12 gap-2.5 overflow-hidden flex-1">
+                    <div id="shop-cats" class="col-span-3 flex flex-col gap-1 overflow-y-auto"></div>
+                    <div id="shop-tiers" class="col-span-9 flex flex-col gap-1.5 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL: STORAGE SHELF ==================== -->
+        <div id="modal-shelf" class="absolute inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3">
+            <div class="bg-slate-900/95 border border-amber-400/70 rounded-xl w-full max-w-xl max-h-[86%] flex flex-col text-white shadow-2xl overflow-hidden">
+                <div class="px-3.5 py-2 bg-slate-800/90 flex items-center justify-between border-b border-slate-700 shrink-0">
+                    <span class="font-bold text-[12px] text-amber-300">🗄️ ชั้นวางอะไหล่ (<span id="shelf-cnt">0</span> ชิ้น)</span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="shelf-store-btn" onclick="storeHeldToShelf(); renderShelfModal();" class="hidden btn-press px-2.5 py-0.5 rounded bg-sky-400 hover:bg-sky-300 text-slate-950 text-[10px] font-bold">📥 เก็บของในมือลงชั้น</button>
+                        <button onclick="closeModals()" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-rose-500 text-[11px] font-bold">✕ ปิด</button>
+                    </div>
+                </div>
+                <div id="shelf-list" class="p-2.5 grid grid-cols-2 gap-2 overflow-y-auto flex-1 text-[11px]"></div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL: INTERACTIVE PC ASSEMBLY MINI-GAME ==================== -->
+        <div id="modal-assembly" class="absolute inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3">
+            <div class="relative bg-slate-900/98 border-2 border-sky-400/80 rounded-2xl w-full max-w-md text-white shadow-2xl overflow-hidden">
+                <div id="asm-flash" class="hidden absolute inset-0 bg-emerald-400 z-30 pointer-events-none"></div>
+                <div class="px-3.5 py-2 bg-slate-800/95 flex items-center justify-between border-b border-slate-700">
+                    <span id="asm-title" class="font-bold text-[12px] text-sky-300">🔧 ประกอบคอม #1</span>
+                    <button onclick="closeModals()" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-rose-500 text-[11px] font-bold">✕ ยกเลิก</button>
+                </div>
+                <div class="p-3 flex flex-col items-center gap-2.5">
+                    <div id="asm-step-badge" class="px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/50 text-sky-200 text-[11px] font-bold">
+                        ขั้นตอนที่ 1: แตะช่องสว่างเพื่อใส่อะไหล่
+                    </div>
+                    <!-- PC Interior Board -->
+                    <div id="asm-board" class="relative w-full h-44 bg-slate-950 rounded-xl border-2 border-slate-700 overflow-hidden flex items-center justify-center" style="background-image: radial-gradient(rgba(56,189,248,0.12) 1px, transparent 1px); background-size: 14px 14px;">
+                        <!-- Motherboard traces -->
+                        <div class="absolute inset-3 border border-slate-800 rounded-lg pointer-events-none"></div>
+                        <!-- Target Slot -->
+                        <button id="asm-slot" onclick="asmPlacePart()" class="relative z-10 w-44 h-24 rounded-xl border-2 border-dashed border-sky-400 bg-sky-500/10 flex flex-col items-center justify-center gap-1 pulse-glow transition-all">
+                            <span class="text-sky-300 font-bold text-[11px]">แตะเพื่อวางอะไหล่</span>
+                        </button>
+                        <!-- Screws Layer (shown in Step 2) -->
+                        <div id="asm-screws" class="hidden absolute inset-0 z-20 pointer-events-none"></div>
+                        <!-- Animated Screwdriver -->
+                        <div id="asm-driver" class="hidden absolute z-30 pointer-events-none text-2xl transition-all duration-150" style="filter: drop-shadow(0 2px 4px rgba(0,0,0,0.8));">🪛</div>
+                    </div>
+                    <div id="asm-info" class="w-full flex items-center justify-between text-[10px] text-slate-300 px-1">
+                        <span id="asm-part-txt">-</span>
+                        <span id="asm-screw-txt" class="text-amber-300 font-bold">น็อต: 0/0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL: PC SPEC ==================== -->
+        <div id="modal-pcspec" class="absolute inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3">
+            <div class="bg-slate-900/95 border border-sky-400/70 rounded-xl w-full max-w-md text-white shadow-2xl overflow-hidden">
+                <div class="px-3.5 py-2 bg-slate-800/90 flex items-center justify-between border-b border-slate-700">
+                    <span id="pcspec-title" class="font-bold text-[12px] text-sky-300">💻 สเปคคอม #1</span>
+                    <button onclick="closeModals()" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-rose-500 text-[11px] font-bold">✕ ปิด</button>
+                </div>
+                <div id="pcspec-body" class="p-3 space-y-1.5 text-[11px]"></div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL: AI R&D LAB (BUSINESS LICENSING) ==================== -->
+        <div id="modal-ai" class="absolute inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3">
+            <div class="bg-slate-900/95 border border-purple-400/70 rounded-xl w-full max-w-2xl max-h-[88%] flex flex-col text-white shadow-2xl overflow-hidden">
+                <div class="px-3.5 py-2 bg-slate-800/90 flex items-center justify-between border-b border-slate-700 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-[12px] text-purple-300">🧠 ศูนย์พัฒนา AI ให้นักธุรกิจ</span>
+                        <span id="ai-clients-badge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">ลูกค้า: 0 บริษัท</span>
+                    </div>
+                    <button onclick="closeModals()" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-rose-500 text-[11px] font-bold">✕ ปิด</button>
+                </div>
+                <div id="ai-products-list" class="p-2.5 flex flex-col gap-2 overflow-y-auto flex-1 text-[11px]"></div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL: STAFF / HR ==================== -->
+        <div id="modal-staff" class="absolute inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3">
+            <div class="bg-slate-900/95 border border-emerald-400/70 rounded-xl w-full max-w-2xl max-h-[88%] flex flex-col text-white shadow-2xl overflow-hidden">
+                <div class="px-3.5 py-2 bg-slate-800/90 flex items-center justify-between border-b border-slate-700 shrink-0">
+                    <span class="font-bold text-[12px] text-emerald-300">👥 จ้างและอัปเกรดพนักงาน (สูงสุด Lv.5)</span>
+                    <button onclick="closeModals()" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-rose-500 text-[11px] font-bold">✕ ปิด</button>
+                </div>
+                <div id="staff-list" class="p-2.5 grid grid-cols-2 gap-2 overflow-y-auto flex-1 text-[11px]"></div>
+            </div>
+        </div>
+
+        <!-- ==================== MODAL: SETTINGS ==================== -->
+        <div id="modal-settings" class="absolute inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3">
+            <div class="bg-slate-900/95 border border-slate-600 rounded-xl w-full max-w-sm text-white shadow-2xl overflow-hidden">
+                <div class="px-3.5 py-2 bg-slate-800/90 flex items-center justify-between border-b border-slate-700">
+                    <span class="font-bold text-[12px] text-sky-300">⚙️ ตั้งค่า & คู่มือ</span>
+                    <button onclick="closeModals()" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-rose-500 text-[11px] font-bold">✕ ปิด</button>
+                </div>
+                <div class="p-3 space-y-2.5 text-[11px]">
+                    <div class="flex items-center justify-between bg-slate-800/80 rounded-lg px-3 py-2 border border-slate-700">
+                        <span class="font-semibold">🔊 เสียงเอฟเฟกต์</span>
+                        <button id="btn-sound" onclick="toggleSound()" class="btn-press px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[11px]">เปิดอยู่</button>
+                    </div>
+                    <div class="bg-slate-800/80 rounded-lg p-2.5 border border-slate-700 space-y-1 text-[10px] text-slate-300">
+                        <div class="font-bold text-white text-[11px] mb-0.5">🎮 วิธีเล่น v5.0</div>
+                        <div>• ลากฝั่งซ้าย / WASD เพื่อเดิน • ลากฝั่งขวาเพื่อหมุนกล้อง 360°</div>
+                        <div>• สั่งอะไหล่ → รอโดรนมาส่ง → แกะกล่อง → ขันน็อตประกอบคอม</div>
+                        <div>• พัฒนา AI ให้นักธุรกิจ เพื่อรับรายได้ค่าลิขสิทธิ์อัตโนมัติ</div>
+                        <div>• จ้างพนักงานช่วยเร่งความเร็วส่งของ ประกอบคอม และพัฒนา AI</div>
+                    </div>
+                    <div id="reset-confirm-box" class="hidden bg-rose-950/70 border border-rose-400/70 rounded-lg p-2.5 text-center space-y-2">
+                        <div class="text-rose-200 font-bold text-[11px]">ยืนยันรีเซ็ตข้อมูลเกมทั้งหมด?</div>
+                        <div class="flex justify-center gap-2">
+                            <button onclick="document.getElementById('reset-confirm-box').classList.add('hidden')" class="btn-press px-3 py-1 rounded bg-slate-700 text-[10px] font-bold">ยกเลิก</button>
+                            <button onclick="resetSaveNow()" class="btn-press px-3 py-1 rounded bg-rose-500 text-white text-[10px] font-bold">ยืนยันรีเซ็ต</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="saveGame(); showToast('💾 บันทึกเกมแล้ว');" class="btn-press py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[11px]">💾 บันทึกทันที</button>
+                        <button onclick="document.getElementById('reset-confirm-box').classList.remove('hidden')" class="btn-press py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/60 text-rose-300 font-bold text-[11px]">🗑️ รีเซ็ตเซฟ</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. FULLSCREEN LANDSCAPE ENGINE (#stage + toStagePoint)
+           ========================================================================== */
+        const stageEl = document.getElementById('stage');
+        const joyBaseEl = document.getElementById('joy-base');
+        const joyKnobEl = document.getElementById('joy-knob');
+
+        let isRotated = false;
+        let stageW = window.innerWidth;
+        let stageH = window.innerHeight;
+        let joyPtrId = null;
+
+        let scene = null, camera = null, renderer = null;
+
+        function updateViewport() {
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            if (vh > vw) {
+                isRotated = true;
+                stageW = vh;
+                stageH = vw;
+                stageEl.style.position = 'fixed';
+                stageEl.style.top = '0px';
+                stageEl.style.left = `${vw}px`;
+                stageEl.style.width = `${vh}px`;
+                stageEl.style.height = `${vw}px`;
+                stageEl.style.transform = 'rotate(90deg)';
+                stageEl.style.transformOrigin = 'top left';
+            } else {
+                isRotated = false;
+                stageW = vw;
+                stageH = vh;
+                stageEl.style.position = 'fixed';
+                stageEl.style.top = '0px';
+                stageEl.style.left = '0px';
+                stageEl.style.width = `${vw}px`;
+                stageEl.style.height = `${vh}px`;
+                stageEl.style.transform = 'none';
+                stageEl.style.transformOrigin = 'top left';
+            }
+
+            if (joyPtrId === null) {
+                joyBaseEl.style.left = '70px';
+                joyBaseEl.style.top = `${stageH - 70}px`;
+            }
+
+            if (renderer && camera && stageW > 0 && stageH > 0) {
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+                renderer.setSize(stageW, stageH, false);
+                camera.aspect = stageW / stageH;
+                camera.updateProjectionMatrix();
+            }
+        }
+
+        function toStagePoint(clientX, clientY) {
+            if (isRotated) return { x: clientY, y: window.innerWidth - clientX };
+            return { x: clientX, y: clientY };
+        }
+
+        function toggleFullscreen() {
+            try {
+                const docEl = document.documentElement;
+                if (!document.fullscreenElement) {
+                    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+                    if (req) {
+                        Promise.resolve(req.call(docEl)).then(() => {
+                            try {
+                                if (screen.orientation && screen.orientation.lock) {
+                                    screen.orientation.lock('landscape').catch(() => {});
+                                }
+                            } catch (e) {}
+                        }).catch(() => {});
+                    }
+                } else {
+                    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+                    if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        window.addEventListener('resize', updateViewport);
+        window.addEventListener('orientationchange', () => setTimeout(updateViewport, 120));
+
+        /* ==========================================================================
+           2. WEB AUDIO SYNTHESIZED SFX
+           ========================================================================== */
+        const SFX = {
+            ctx: null,
+            enabled: true,
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (AC) this.ctx = new AC();
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+                } catch (e) {}
+            },
+            beep(freq, type, dur, vol = 0.04) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const o = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    o.type = type;
+                    o.frequency.value = freq;
+                    g.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+                    o.connect(g);
+                    g.connect(this.ctx.destination);
+                    o.start();
+                    o.stop(this.ctx.currentTime + dur);
+                } catch (e) {}
+            },
+            cash()  { this.beep(960, 'sine', 0.06, 0.032); setTimeout(() => this.beep(1320, 'sine', 0.08, 0.035), 40); },
+            buy()   { this.beep(520, 'triangle', 0.07, 0.045); setTimeout(() => this.beep(780, 'triangle', 0.09, 0.045), 55); },
+            pop()   { this.beep(640, 'sine', 0.07, 0.04); },
+            snap()  { this.beep(420, 'square', 0.05, 0.035); setTimeout(() => this.beep(880, 'triangle', 0.08, 0.04), 45); },
+            screw() { this.beep(280, 'sawtooth', 0.045, 0.03); setTimeout(() => this.beep(360, 'sawtooth', 0.045, 0.03), 50); setTimeout(() => this.beep(520, 'triangle', 0.06, 0.035), 100); },
+            done()  { this.beep(660, 'triangle', 0.08, 0.045); setTimeout(() => this.beep(880, 'triangle', 0.09, 0.045), 75); setTimeout(() => this.beep(1175, 'sine', 0.14, 0.05), 150); },
+            jump()  { this.beep(320, 'sine', 0.08, 0.038); setTimeout(() => this.beep(480, 'sine', 0.07, 0.03), 38); },
+            err()   { this.beep(180, 'sawtooth', 0.09, 0.035); }
+        };
+
+        function toggleSound() {
+            SFX.enabled = !SFX.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (btn) {
+                btn.textContent = SFX.enabled ? 'เปิดอยู่' : 'ปิดเสียง';
+                btn.className = SFX.enabled
+                    ? 'btn-press px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[11px]'
+                    : 'btn-press px-3 py-1 rounded-lg bg-slate-700 text-slate-300 font-bold text-[11px]';
+            }
+            if (SFX.enabled) SFX.pop();
+        }
+
+        /* ==========================================================================
+           3. GAME DATA: PARTS (SVG ARTWORK + DELIVERY TIME), AI R&D, STAFF
+           ========================================================================== */
+        const SAVE_KEY = 'ai_empire_v5_save';
+
+        const PART_TYPES = [
+            { id: 'cpu',    name: 'CPU',    th: 'ซีพียู' },
+            { id: 'gpu',    name: 'GPU',    th: 'การ์ดจอ' },
+            { id: 'ram',    name: 'RAM',    th: 'แรม (GB)' },
+            { id: 'case',   name: 'Case',   th: 'เคสคอม' },
+            { id: 'cooler', name: 'Cooler', th: 'ชุดระบายความร้อน' }
+        ];
+
+        // Distinct Tier Color Themes (v0..v5)
+        const TIER_THEMES = [
+            { hex: '#94a3b8', three: 0x94a3b8, name: 'รุ่นเริ่มต้น', bg: '#334155' },
+            { hex: '#ef4444', three: 0xef4444, name: 'แดงเพลิง',   bg: '#7f1d1d' },
+            { hex: '#38bdf8', three: 0x38bdf8, name: 'ฟ้าไซเบอร์',  bg: '#0c4a6e' },
+            { hex: '#a855f7', three: 0xa855f7, name: 'ม่วงนีออน',   bg: '#581c87' },
+            { hex: '#fbbf24', three: 0xfbbf24, name: 'ทองควอนตัม', bg: '#78350f' },
+            { hex: '#10b981', three: 0x10b981, name: 'เขียวมรกต',  bg: '#064e3b' }
+        ];
+
+        const RAM_GB = ['4GB', '8GB', '16GB', '32GB', '64GB', '128GB'];
+
+        // Balanced Anti-Inflation Economy + Delivery Cooldown (delSec)
+        const PART_CATALOG = {
+            cpu:    [ {lvl:0,cost:40,  inc:3,  tf:0.2, del:5},  {lvl:1,cost:160,  inc:12, tf:1.6, del:6},  {lvl:2,cost:680,   inc:36,  tf:5.5, del:8},  {lvl:3,cost:2800,  inc:105, tf:18, del:10}, {lvl:4,cost:11500, inc:310, tf:58,  del:13}, {lvl:5,cost:46000, inc:920,  tf:180, del:16} ],
+            gpu:    [ {lvl:0,cost:50,  inc:4,  tf:0.3, del:6},  {lvl:1,cost:220,  inc:16, tf:2.4, del:10}, {lvl:2,cost:920,   inc:48,  tf:8.2, del:12}, {lvl:3,cost:3800,  inc:140, tf:26, del:14}, {lvl:4,cost:15500, inc:420, tf:84,  del:17}, {lvl:5,cost:62000, inc:1250, tf:260, del:20} ],
+            ram:    [ {lvl:0,cost:30,  inc:2,  tf:0.2, del:5},  {lvl:1,cost:120,  inc:9,  tf:1.2, del:5},  {lvl:2,cost:520,   inc:28,  tf:4.0, del:6},  {lvl:3,cost:2200,  inc:82,  tf:13, del:7},  {lvl:4,cost:9000,  inc:240, tf:42,  del:8},  {lvl:5,cost:36000, inc:720,  tf:130, del:10} ],
+            case:   [ {lvl:0,cost:25,  inc:1,  tf:0.1, del:8},  {lvl:1,cost:140,  inc:7,  tf:0.8, del:15}, {lvl:2,cost:600,   inc:22,  tf:2.8, del:16}, {lvl:3,cost:2500,  inc:65,  tf:9,  del:18}, {lvl:4,cost:10000, inc:190, tf:30,  del:19}, {lvl:5,cost:40000, inc:560,  tf:95,  del:20} ],
+            cooler: [ {lvl:0,cost:25,  inc:2,  tf:0.2, del:6},  {lvl:1,cost:150,  inc:8,  tf:1.0, del:10}, {lvl:2,cost:640,   inc:26,  tf:3.4, del:11}, {lvl:3,cost:2600,  inc:75,  tf:11, del:13}, {lvl:4,cost:10500, inc:220, tf:36,  del:15}, {lvl:5,cost:42000, inc:660,  tf:115, del:17} ]
+        };
+
+        function getPartSpec(type, lvl) {
+            const arr = PART_CATALOG[type] || PART_CATALOG.cpu;
+            const safe = Math.max(0, Math.min(arr.length - 1, lvl || 0));
+            const item = arr[safe];
+            const theme = TIER_THEMES[safe];
+            const extra = type === 'ram' ? ` (${RAM_GB[safe]})` : '';
+            return {
+                ...item,
+                type,
+                label: `${type.toUpperCase()} v${safe}${extra}`,
+                verTag: `v${safe}`,
+                themeName: theme.name,
+                hex: theme.hex,
+                color: theme.three,
+                bg: theme.bg
+            };
+        }
+
+        // Crisp Inline SVG Visual Artwork for each PC Part & Tier
+        function getPartSVG(type, lvl, size = 40) {
+            const th = TIER_THEMES[Math.max(0, Math.min(5, lvl || 0))];
+            const c = th.hex;
+            if (type === 'cpu') {
+                return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+                    <rect x="8" y="8" width="32" height="32" rx="5" fill="#1e293b" stroke="${c}" stroke-width="3"/>
+                    <rect x="15" y="15" width="18" height="18" rx="3" fill="${c}" fill-opacity="0.25" stroke="${c}" stroke-width="2"/>
+                    <circle cx="24" cy="24" r="4" fill="${c}"/>
+                    <path d="M16 4v4M24 4v4M32 4v4M16 40v4M24 40v4M32 40v4M4 16h4M4 24h4M4 32h4M40 16h4M40 24h4M40 32h4" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`;
+            }
+            if (type === 'gpu') {
+                return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+                    <rect x="4" y="13" width="40" height="22" rx="4" fill="#1e293b" stroke="${c}" stroke-width="3"/>
+                    <circle cx="16" cy="24" r="6" fill="#0f172a" stroke="${c}" stroke-width="2.2"/>
+                    <circle cx="32" cy="24" r="6" fill="#0f172a" stroke="${c}" stroke-width="2.2"/>
+                    <circle cx="16" cy="24" r="2" fill="${c}"/><circle cx="32" cy="24" r="2" fill="${c}"/>
+                    <rect x="10" y="35" width="16" height="4" rx="1" fill="${c}"/>
+                </svg>`;
+            }
+            if (type === 'ram') {
+                return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+                    <rect x="5" y="14" width="38" height="18" rx="3" fill="#1e293b" stroke="${c}" stroke-width="3"/>
+                    <rect x="9" y="18" width="6" height="9" rx="1" fill="${c}"/>
+                    <rect x="17" y="18" width="6" height="9" rx="1" fill="${c}"/>
+                    <rect x="25" y="18" width="6" height="9" rx="1" fill="${c}"/>
+                    <rect x="33" y="18" width="6" height="9" rx="1" fill="${c}"/>
+                    <path d="M9 32v4M15 32v4M21 32v4M27 32v4M33 32v4M39 32v4" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`;
+            }
+            if (type === 'case') {
+                return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+                    <rect x="11" y="5" width="26" height="38" rx="4" fill="#1e293b" stroke="${c}" stroke-width="3"/>
+                    <rect x="15" y="10" width="18" height="16" rx="2" fill="${c}" fill-opacity="0.2" stroke="${c}" stroke-width="1.8"/>
+                    <circle cx="24" cy="34" r="3" fill="${c}"/>
+                    <path d="M16 39h16" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`;
+            }
+            // cooler
+            return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+                <rect x="7" y="7" width="34" height="34" rx="6" fill="#1e293b" stroke="${c}" stroke-width="3"/>
+                <circle cx="24" cy="24" r="11" fill="#0f172a" stroke="${c}" stroke-width="2"/>
+                <path d="M24 13v22M13 24h22M16 16l16 16M32 16L16 32" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="24" cy="24" r="3.5" fill="${c}"/>
+            </svg>`;
+        }
+
+        // 5 AI Products for Business Clients (Lv.0..10)
+        const AI_PRODUCTS = [
+            { id: 'chat',   name: 'ChatAI Biz',        desc: 'ผู้ช่วยธุรกิจอัตโนมัติ',     baseCost: 350,   baseInc: 18,   baseSec: 15, reqTF: 2,   clientsPerLv: 3,  pitchBonus: 180 },
+            { id: 'vision', name: 'VisionAI Security', desc: 'ระบบกล้อง AI องค์กร',       baseCost: 1400,  baseInc: 65,   baseSec: 25, reqTF: 12,  clientsPerLv: 6,  pitchBonus: 700 },
+            { id: 'trade',  name: 'TradeAI Quant',     desc: 'AI วิเคราะห์การลงทุน',       baseCost: 5200,  baseInc: 210,  baseSec: 40, reqTF: 42,  clientsPerLv: 10, pitchBonus: 2600 },
+            { id: 'ops',    name: 'AutoOps AI',        desc: 'AI บริหารโรงงานและคลัง',    baseCost: 18000, baseInc: 640,  baseSec: 55, reqTF: 120, clientsPerLv: 16, pitchBonus: 9000 },
+            { id: 'agi',    name: 'Quantum AGI',       desc: 'ปัญญาประดิษฐ์ระดับโลก',     baseCost: 65000, baseInc: 2100, baseSec: 75, reqTF: 320, clientsPerLv: 30, pitchBonus: 35000 }
+        ];
+
+        // 4 Staff Roles (Lv.0..5) + 3D NPC Colors
+        const STAFF_ROLES = [
+            { id: 'tech',  name: 'ช่างประกอบคอม',   desc: '+15% พลัง TFLOPS/เวล, ลดน็อตประกอบคอม', baseCost: 500,  shirt: 0x0ea5e9, hat: 0xfacc15 },
+            { id: 'eng',   name: 'วิศวกร AI',        desc: '-12% เวลาพัฒนา AI/เวล, +12% โบนัส Pitch', baseCost: 850,  shirt: 0xa855f7, hat: 0x38bdf8 },
+            { id: 'logi',  name: 'พนักงานจัดส่ง',    desc: '-15% เวลาส่งของ/เวล, ปลดล็อกออโต้แกะกล่อง', baseCost: 650,  shirt: 0xf59e0b, hat: 0x1e293b },
+            { id: 'sales', name: 'นักการตลาด B2B',   desc: '+22% รายได้ลูกค้า AI/เวล, เพิ่มลูกค้าองค์กร', baseCost: 1100, shirt: 0x10b981, hat: 0xf8fafc }
+        ];
+
+        const PC_DESKS = [
+            { id: 'pc1', idx: 0, x: -7.5, z: -2.5,  cost: 0 },
+            { id: 'pc2', idx: 1, x:  0,   z: -2.5,  cost: 650 },
+            { id: 'pc3', idx: 2, x:  7.5, z: -2.5,  cost: 1900 },
+            { id: 'pc4', idx: 3, x: -7.5, z: -10.5, cost: 5200 },
+            { id: 'pc5', idx: 4, x:  0,   z: -10.5, cost: 13500 },
+            { id: 'pc6', idx: 5, x:  7.5, z: -10.5, cost: 32000 }
+        ];
+
+        const FLOOR_PADS = [
+            { id: 'pc2',  label: 'คอม #2',        cost: 650,   type: 'desk',   deskIdx: 1, x:  0,    z: -2.5,  color: '#38bdf8', req: null },
+            { id: 'pc3',  label: 'คอม #3',        cost: 1900,  type: 'desk',   deskIdx: 2, x:  7.5,  z: -2.5,  color: '#818cf8', req: 'pc2' },
+            { id: 'pc4',  label: 'คอม #4',        cost: 5200,  type: 'desk',   deskIdx: 3, x: -7.5,  z: -10.5, color: '#a855f7', req: 'pc3' },
+            { id: 'pc5',  label: 'คอม #5',        cost: 13500, type: 'desk',   deskIdx: 4, x:  0,    z: -10.5, color: '#ec4899', req: 'pc4' },
+            { id: 'pc6',  label: 'คอม #6',        cost: 32000, type: 'desk',   deskIdx: 5, x:  7.5,  z: -10.5, color: '#f59e0b', req: 'pc5' },
+            { id: 'srv1', label: 'เซิร์ฟเวอร์ #1', cost: 2400,  type: 'server', inc: 45,   tf: 14,  x: 17.0, z: -4.5,  color: '#22c55e', req: null },
+            { id: 'srv2', label: 'เซิร์ฟเวอร์ #2', cost: 9500,  type: 'server', inc: 170,  tf: 48,  x: 17.0, z: -11.0, color: '#10b981', req: 'srv1' },
+            { id: 'core', label: 'แกนกลาง AI',    cost: 42000, type: 'core',   inc: 720,  tf: 185, x: 0,    z: 4.5,   color: '#f43f5e', req: 'srv2' }
+        ];
+
+        // 12 Numbered Delivery Slots (4 rows x 3 cols)
+        const DELIVERY_SLOTS = [];
+        for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 3; c++) {
+                DELIVERY_SLOTS.push({ x: -19.2 + c * 1.9, z: -9.8 + r * 2.0 });
+            }
+        }
+
+        function createInitialState() {
+            return {
+                money: 400,
+                storedCash: 0,
+                unlocked: {},
+                pcs: PC_DESKS.map((_, i) => ({
+                    unlocked: i === 0,
+                    parts: { cpu: 0, gpu: 0, ram: 0, case: 0, cooler: 0 }
+                })),
+                inTransit: [],     // { uid, type, lvl, startedAt, endAt }
+                deliveries: [],    // { uid, slotIdx, type, lvl }
+                heldItem: null,
+                shelf: [],
+                aiLevels: { chat: 0, vision: 0, trade: 0, ops: 0, agi: 0 },
+                aiActive: null,    // { id, startedAt, endAt }
+                staff: { tech: 0, eng: 0, logi: 0, sales: 0 },
+                autoUnbox: false,
+                uidCounter: 1
+            };
+        }
+
+        let state = createInitialState();
+        let hasExistingSave = false;
+        let selectedShopCat = 'cpu';
+
+        function nextUid() {
+            state.uidCounter = (state.uidCounter || 1) + 1;
+            return state.uidCounter;
+        }
+
+        function fmt(n) {
+            const v = Math.floor(n || 0);
+            if (v >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+            if (v >= 1e4) return (v / 1e3).toFixed(1) + 'K';
+            return v.toLocaleString('en-US');
+        }
+
+        /* ==========================================================================
+           4. PERSISTENT AUTO-SAVE
+           ========================================================================== */
+        function saveGame() {
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+
+        function loadGame() {
+            try {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (!raw) return;
+                const d = JSON.parse(raw);
+                hasExistingSave = true;
+                const def = createInitialState();
+                state = {
+                    ...def,
+                    ...d,
+                    unlocked: d.unlocked || {},
+                    pcs: Array.isArray(d.pcs) && d.pcs.length === 6 ? d.pcs : def.pcs,
+                    inTransit: Array.isArray(d.inTransit) ? d.inTransit : [],
+                    deliveries: Array.isArray(d.deliveries) ? d.deliveries : [],
+                    shelf: Array.isArray(d.shelf) ? d.shelf : [],
+                    aiLevels: { ...def.aiLevels, ...(d.aiLevels || {}) },
+                    staff: { ...def.staff, ...(d.staff || {}) }
+                };
+            } catch (e) {
+                state = createInitialState();
+            }
+        }
+
+        window.addEventListener('pagehide', saveGame);
+        window.addEventListener('beforeunload', saveGame);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') saveGame();
+        });
+
+        function resetSaveNow() {
+            try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+            location.reload();
+        }
+
+        /* ==========================================================================
+           5. BALANCED ECONOMY, AI R&D & STAFF FORMULAS
+           ========================================================================== */
+        function getTechMult()  { return 1 + (state.staff.tech || 0) * 0.15; }
+        function getSalesMult() { return 1 + (state.staff.sales || 0) * 0.22; }
+        function getLogiTimeMult() { return Math.max(0.25, 1 - (state.staff.logi || 0) * 0.15); }
+        function getEngTimeMult()  { return Math.max(0.35, 1 - (state.staff.eng || 0) * 0.12); }
+
+        function getTotalTFLOPS() {
+            let tf = 0;
+            for (let i = 0; i < 6; i++) {
+                const pc = state.pcs[i];
+                if (!pc.unlocked) continue;
+                PART_TYPES.forEach(pt => { tf += getPartSpec(pt.id, pc.parts[pt.id]).tf; });
+            }
+            FLOOR_PADS.forEach(p => { if (state.unlocked[p.id] && p.tf) tf += p.tf; });
+            return +(tf * getTechMult()).toFixed(1);
+        }
+
+        function getTotalClients() {
+            let c = 0;
+            AI_PRODUCTS.forEach(p => { c += (state.aiLevels[p.id] || 0) * p.clientsPerLv; });
+            return Math.floor(c * (1 + (state.staff.sales || 0) * 0.15));
+        }
+
+        function getIncomePerSec() {
+            let pcInc = 0;
+            for (let i = 0; i < 6; i++) {
+                const pc = state.pcs[i];
+                if (!pc.unlocked) continue;
+                PART_TYPES.forEach(pt => { pcInc += getPartSpec(pt.id, pc.parts[pt.id]).inc; });
+            }
+            FLOOR_PADS.forEach(p => { if (state.unlocked[p.id] && p.inc) pcInc += p.inc; });
+
+            let aiInc = 0;
+            AI_PRODUCTS.forEach(p => {
+                const lv = state.aiLevels[p.id] || 0;
+                if (lv > 0) aiInc += p.baseInc * lv * (1 + (lv - 1) * 0.25);
+            });
+            aiInc *= getSalesMult();
+
+            return Math.max(12, Math.floor(pcInc + aiInc));
+        }
+
+        function getGlobalRank() {
+            const totalAILv = AI_PRODUCTS.reduce((s, p) => s + (state.aiLevels[p.id] || 0), 0);
+            const score = getTotalTFLOPS() * 1.4 + totalAILv * 28 + getTotalClients() * 1.5;
+            const rank = Math.max(1, 50 - Math.floor(Math.sqrt(score) * 1.65));
+            return rank;
+        }
+
+        function getAICost(prod, curLv) {
+            return Math.floor(prod.baseCost * Math.pow(1.65, curLv));
+        }
+
+        function getAIDevSeconds(prod, curLv) {
+            const raw = prod.baseSec * (1 + curLv * 0.12);
+            const tfSpeed = 1 + Math.min(2.5, getTotalTFLOPS() / Math.max(10, prod.reqTF * 4));
+            return Math.max(4, Math.round((raw / tfSpeed) * getEngTimeMult()));
+        }
+
+        function startAIDev(prodId) {
+            if (state.aiActive) { SFX.err(); showToast('กำลังพัฒนา AI อื่นอยู่'); return; }
+            const prod = AI_PRODUCTS.find(p => p.id === prodId);
+            if (!prod) return;
+            const lv = state.aiLevels[prod.id] || 0;
+            if (lv >= 10) { SFX.err(); showToast('อัปเกรดถึง Lv.10 สูงสุดแล้ว'); return; }
+            if (getTotalTFLOPS() < prod.reqTF) { SFX.err(); showToast(`ต้องมีพลังคอม ${prod.reqTF} TF`); return; }
+            const cost = getAICost(prod, lv);
+            if (state.money < cost) { SFX.err(); showToast('เงินไม่พอ'); return; }
+
+            const dur = getAIDevSeconds(prod, lv);
+            state.money -= cost;
+            state.aiActive = { id: prod.id, startedAt: Date.now(), endAt: Date.now() + dur * 1000 };
+            SFX.buy();
+            showToast(`เริ่มพัฒนา ${prod.name} Lv.${lv + 1} (${dur} วิ)`);
+            updateHUD();
+            renderAIModal();
+            saveGame();
+        }
+
+        function getStaffCost(role, curLv) {
+            return Math.floor(role.baseCost * Math.pow(2.15, curLv));
+        }
+
+        function hireStaff(roleId) {
+            const role = STAFF_ROLES.find(r => r.id === roleId);
+            if (!role) return;
+            const lv = state.staff[roleId] || 0;
+            if (lv >= 5) return;
+            const cost = getStaffCost(role, lv);
+            if (state.money < cost) { SFX.err(); showToast('เงินไม่พอ'); return; }
+
+            state.money -= cost;
+            state.staff[roleId] = lv + 1;
+            SFX.done();
+            syncStaffNPCs();
+            updateHUD();
+            renderStaffModal();
+            showToast(`จ้าง/อัปเกรด ${role.name} เป็น Lv.${lv + 1} แล้ว!`);
+            saveGame();
+        }
+
+        function toggleAutoUnbox() {
+            if ((state.staff.logi || 0) < 1) return;
+            state.autoUnbox = !state.autoUnbox;
+            SFX.pop();
+            renderStaffModal();
+            saveGame();
+        }
+
+        /* ==========================================================================
+           6. 3D STUDIO WORLD (46x36, 60 FPS, DRONE & NPC STAFF)
+           ========================================================================== */
+        let playerGroup, armL, armR, legL, legR, heldMesh, playerShadow;
+        let playerY = 0, playerVY = 0, isGrounded = true;
+
+        const CASH_POS  = new THREE.Vector3(0, 0, 12.8);
+        const TERM_POS  = new THREE.Vector3(-17.0, 0, 3.2);
+        const SHELF_POS = new THREE.Vector3(17.0, 0, 4.5);
+
+        let cashPadMat, cashCanvas, cashCtx, lastCashText = '';
+        let cashStackMesh = null;
+        const pcDeskGroups = [];
+        const padObjs = [];
+        const parcelMeshes = new Map();
+        let shelfItemsGroup = null;
+        let coreOrb = null;
+
+        // 3D Delivery Drone & Staff NPCs
+        let droneGroup = null;
+        const droneRotors = [];
+        const droneQueue = []; // { slotIdx, uid }
+        let activeDroneTask = null;
+
+        const staffNPCs = []; // { id, group, armL, armR, legL, legR, targetX, targetZ, waitT }
+
+        const staticPlatforms = [];
+
+        let isTitleScreen = true;
+        let titleOrbitAngle = 0.55;
+        let camYaw = 0;
+        let camPitch = 0.48;
+        let camDist = 15.0;
+
+        function startGame() {
+            SFX.init();
+            SFX.pop();
+            isTitleScreen = false;
+            const ts = document.getElementById('title-screen');
+            if (ts) ts.classList.add('is-hidden');
+        }
+
+        function createCanvasTex(w, h, drawFn) {
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            const ctx = c.getContext('2d');
+            drawFn(ctx, w, h);
+            const tex = new THREE.CanvasTexture(c);
+            tex.minFilter = THREE.LinearFilter;
+            return { tex, canvas: c, ctx };
+        }
+
+        function drawPadCanvas(ctx, w, h, line1, line2, bgHex, borderHex) {
+            ctx.fillStyle = bgHex;
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = borderHex;
+            ctx.lineWidth = 10;
+            ctx.strokeRect(5, 5, w - 10, h - 10);
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = 'bold 34px Kanit, sans-serif';
+            ctx.fillText(line1, w / 2, line2 ? 44 : 64);
+            if (line2) {
+                ctx.fillStyle = '#86efac';
+                ctx.font = 'bold 28px Orbitron, sans-serif';
+                ctx.fillText(line2, w / 2, 88);
+            }
+        }
+
+        function createPadTexture(line1, line2, bgHex, borderHex) {
+            return createCanvasTex(256, 128, (ctx, w, h) => drawPadCanvas(ctx, w, h, line1, line2, bgHex, borderHex));
+        }
+
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x8fd3ff);
+            scene.fog = new THREE.Fog(0x8fd3ff, 52, 130);
+
+            camera = new THREE.PerspectiveCamera(54, stageW / stageH, 0.2, 220);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.shadowMap.enabled = false;
+            document.getElementById('canvas-wrap').appendChild(renderer.domElement);
+            updateViewport();
+
+            const hemi = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.92);
+            hemi.position.set(0, 35, 0);
+            scene.add(hemi);
+            const sun = new THREE.DirectionalLight(0xfffbeb, 0.72);
+            sun.position.set(18, 32, 22);
+            scene.add(sun);
+
+            buildStudio();
+            buildLounge();
+            buildSkyline();
+            buildPlayer();
+            buildDrone();
+            buildStations();
+            buildPCDesks();
+            buildFloorPads();
+
+            syncPCVisuals();
+            syncParcels3D();
+            syncShelf3D();
+            syncHeld3D();
+            syncStaffNPCs();
+            padObjs.forEach(po => {
+                if (state.unlocked[po.pad.id] && po.mesh) po.mesh.visible = true;
+            });
+        }
+
+        function buildStudio() {
+            // Gridded Floor (46 x 36)
+            const fObj = createCanvasTex(128, 128, (ctx, w, h) => {
+                ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3; ctx.strokeRect(0, 0, w, h);
+            });
+            fObj.tex.wrapS = THREE.RepeatWrapping;
+            fObj.tex.wrapT = THREE.RepeatWrapping;
+            fObj.tex.repeat.set(23, 18);
+
+            const floor = new THREE.Mesh(
+                new THREE.BoxGeometry(46, 0.4, 36),
+                new THREE.MeshLambertMaterial({ map: fObj.tex })
+            );
+            floor.position.set(0, -0.2, 0);
+            scene.add(floor);
+
+            // PC Zone Mat
+            const pcMat = new THREE.Mesh(
+                new THREE.PlaneGeometry(22.5, 16),
+                new THREE.MeshBasicMaterial({ color: 0x1e3a8a, transparent: true, opacity: 0.2 })
+            );
+            pcMat.rotation.x = -Math.PI / 2;
+            pcMat.position.set(0, 0.02, -6.5);
+            scene.add(pcMat);
+
+            // Delivery Zone Mat with 12 Numbered Slots
+            const delMat = createCanvasTex(384, 512, (ctx, w, h) => {
+                ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = '#facc15'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
+                ctx.strokeStyle = 'rgba(250,204,21,0.35)'; ctx.lineWidth = 3;
+                ctx.fillStyle = 'rgba(250,204,21,0.65)';
+                ctx.font = 'bold 26px Orbitron, sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                for (let r = 0; r < 4; r++) {
+                    for (let c = 0; c < 3; c++) {
+                        const x = 16 + c * 118, y = 16 + r * 120;
+                        ctx.strokeRect(x, y, 108, 110);
+                        ctx.fillText(String(r * 3 + c + 1), x + 54, y + 55);
+                    }
+                }
+            });
+            const belt = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 8.8), new THREE.MeshBasicMaterial({ map: delMat.tex }));
+            belt.rotation.x = -Math.PI / 2;
+            belt.position.set(-17.3, 0.025, -6.8);
+            scene.add(belt);
+
+            // Server & Shelf Zone Mat
+            const srvMat = new THREE.Mesh(
+                new THREE.PlaneGeometry(7.2, 20.5),
+                new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.34 })
+            );
+            srvMat.rotation.x = -Math.PI / 2;
+            srvMat.position.set(17.1, 0.02, -3.2);
+            scene.add(srvMat);
+
+            // Lounge Carpet
+            const rug = new THREE.Mesh(
+                new THREE.PlaneGeometry(11.5, 7.2),
+                new THREE.MeshLambertMaterial({ color: 0xfde68a })
+            );
+            rug.rotation.x = -Math.PI / 2;
+            rug.position.set(-14.5, 0.025, 12.2);
+            scene.add(rug);
+
+            // Walls
+            const solidMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+            const wallN = new THREE.Mesh(new THREE.BoxGeometry(46, 7.6, 0.5), solidMat);
+            wallN.position.set(0, 3.8, -18); scene.add(wallN);
+
+            const wallW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, 36), solidMat);
+            wallW.position.set(-23, 3.8, 0); scene.add(wallW);
+
+            const glassMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.24 });
+            const wallE = new THREE.Mesh(new THREE.BoxGeometry(0.3, 7.4, 36), glassMat);
+            wallE.position.set(23, 3.7, 0); scene.add(wallE);
+
+            const wallS = new THREE.Mesh(new THREE.BoxGeometry(46, 3.0, 0.25), glassMat);
+            wallS.position.set(0, 1.5, 18); scene.add(wallS);
+
+            const pilMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+            [[-23, -18], [23, -18], [-23, 18], [23, 18], [23, 0], [0, -18]].forEach(([x, z]) => {
+                const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 8.0, 0.9), pilMat);
+                p.position.set(x, 4.0, z); scene.add(p);
+            });
+
+            // Glowing Neon Sign "AI EMPIRE"
+            const neonObj = createCanvasTex(512, 128, (ctx, w, h) => {
+                ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 8; ctx.strokeRect(6, 6, w - 12, h - 12);
+                ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 18;
+                ctx.fillStyle = '#e0f2fe'; ctx.font = 'bold 64px Orbitron, sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('AI EMPIRE', w / 2, h / 2 + 4);
+            });
+            const neonSign = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.7), new THREE.MeshBasicMaterial({ map: neonObj.tex }));
+            neonSign.position.set(0, 5.4, -17.7); scene.add(neonSign);
+
+            // Giant LED Analytics Screen
+            const ledObj = createCanvasTex(512, 256, (ctx, w, h) => {
+                ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, w - 8, h - 8);
+                ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 22px monospace';
+                ctx.fillText('B2B AI REVENUE ANALYTICS', 24, 40);
+                ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(24, 210);
+                [175, 145, 160, 108, 122, 78, 92, 58].forEach((y, i) => ctx.lineTo(24 + (i + 1) * 56, y));
+                ctx.stroke();
+                ctx.fillStyle = '#a855f7'; ctx.font = '18px monospace';
+                ctx.fillText('> CLIENTS: GROWING  |  AGI: ACTIVE', 24, 238);
+            });
+            const ledScr = new THREE.Mesh(new THREE.PlaneGeometry(9.0, 4.1), new THREE.MeshBasicMaterial({ map: ledObj.tex }));
+            ledScr.position.set(-12.5, 4.0, -17.7); scene.add(ledScr);
+
+            // Whiteboard
+            const wbObj = createCanvasTex(512, 256, (ctx, w, h) => {
+                ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = '#64748b'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
+                ctx.fillStyle = '#0f172a'; ctx.font = 'bold 28px Kanit, sans-serif';
+                ctx.fillText('แผนอาณาจักร AI v5.0', 28, 52);
+                ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+                ctx.strokeRect(24, 86, 136, 60); ctx.strokeRect(190, 86, 136, 60); ctx.strokeRect(356, 86, 130, 60);
+                ctx.fillStyle = '#1e293b'; ctx.font = 'bold 20px Kanit, sans-serif';
+                ctx.fillText('1. ขันน็อตคอม', 36, 124); ctx.fillText('2. พัฒนา AI', 206, 124); ctx.fillText('3. ขายองค์กร', 370, 124);
+            });
+            const wb = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.7), new THREE.MeshBasicMaterial({ map: wbObj.tex }));
+            wb.position.set(12.5, 3.9, -17.7); scene.add(wb);
+        }
+
+        function buildLounge() {
+            const sofaMat = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
+            const sofaDark = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
+
+            const sofaA = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.9, 1.8), sofaMat);
+            sofaA.position.set(-15.5, 0.45, 14.8); scene.add(sofaA);
+            const sofaAB = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.6, 0.45), sofaDark);
+            sofaAB.position.set(-15.5, 0.8, 15.6); scene.add(sofaAB);
+            staticPlatforms.push({ minX: -18.3, maxX: -12.7, minZ: 13.9, maxZ: 15.7, topY: 0.92 });
+
+            const sofaB = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 4.4), sofaMat);
+            sofaB.position.set(-18.8, 0.45, 12.2); scene.add(sofaB);
+            const sofaBB = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.6, 4.4), sofaDark);
+            sofaBB.position.set(-19.6, 0.8, 12.2); scene.add(sofaBB);
+            staticPlatforms.push({ minX: -19.7, maxX: -17.9, minZ: 10.0, maxZ: 14.4, topY: 0.92 });
+
+            const tblTop = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 1.8), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+            tblTop.position.set(-14.8, 0.72, 11.8); scene.add(tblTop);
+            const tblBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 1.2), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+            tblBase.position.set(-14.8, 0.32, 11.8); scene.add(tblBase);
+            staticPlatforms.push({ minX: -16.2, maxX: -13.4, minZ: 10.9, maxZ: 12.7, topY: 0.82 });
+
+            const wd = new THREE.Group();
+            const wdBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.7, 0.9), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+            wdBase.position.y = 0.85; wd.add(wdBase);
+            const wdJug = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.95, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 }));
+            wdJug.position.y = 2.18; wd.add(wdJug);
+            wd.position.set(-10.2, 0, 15.2);
+            scene.add(wd);
+
+            const potMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+            const leafMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+            [[-21.0, -16.0], [21.0, -16.0], [-21.0, 16.0], [21.0, 16.0], [10.5, 15.2]].forEach(([x, z]) => {
+                const pg = new THREE.Group();
+                const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.4, 0.9, 10), potMat);
+                pot.position.y = 0.45; pg.add(pot);
+                const b1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), leafMat);
+                b1.position.y = 1.45; pg.add(b1);
+                const b2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.58, 0), leafMat);
+                b2.position.set(0.25, 2.08, 0.1); pg.add(b2);
+                pg.position.set(x, 0, z);
+                scene.add(pg);
+            });
+        }
+
+        function buildSkyline() {
+            const grass = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ color: 0x5ec269 }));
+            grass.rotation.x = -Math.PI / 2; grass.position.y = -0.25; scene.add(grass);
+
+            const bColors = [0x93c5fd, 0xc4b5fd, 0xfca5a5, 0xfde047, 0x6ee7b7, 0xe2e8f0];
+            for (let i = 0; i < 20; i++) {
+                const a = (i / 20) * Math.PI * 2;
+                const d = 52 + (i % 3) * 14;
+                const h = 14 + (i * 7) % 26;
+                const b = new THREE.Mesh(
+                    new THREE.BoxGeometry(7 + (i % 3) * 2.5, h, 7),
+                    new THREE.MeshLambertMaterial({ color: bColors[i % bColors.length] })
+                );
+                b.position.set(Math.cos(a) * d, h / 2 - 0.25, Math.sin(a) * d);
+                scene.add(b);
+            }
+        }
+
+        function buildPlayer() {
+            playerGroup = new THREE.Group();
+            const headMat = new THREE.MeshLambertMaterial({ color: 0xfde047 });
+            const shirtMat = new THREE.MeshLambertMaterial({ color: 0x0ea5e9 });
+            const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.2, 0.55), shirtMat);
+            torso.position.y = 1.6; playerGroup.add(torso);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), headMat);
+            head.position.y = 2.65; playerGroup.add(head);
+
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            const eL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.05), eyeMat); eL.position.set(-0.2, 2.7, 0.43);
+            const eR = eL.clone(); eR.position.x = 0.2;
+            playerGroup.add(eL, eR);
+
+            armL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 0.4), headMat); armL.position.set(-0.74, 1.6, 0);
+            armR = armL.clone(); armR.position.x = 0.74;
+            legL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.0, 0.42), pantsMat); legL.position.set(-0.25, 0.5, 0);
+            legR = legL.clone(); legR.position.x = 0.25;
+            playerGroup.add(armL, armR, legL, legR);
+
+            heldMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.65, 0.5, 0.65),
+                new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
+            );
+            heldMesh.position.set(0, 1.65, 0.95);
+            heldMesh.visible = false;
+            playerGroup.add(heldMesh);
+
+            playerGroup.position.set(0, 0, 7.5);
+            scene.add(playerGroup);
+
+            playerShadow = new THREE.Mesh(
+                new THREE.CircleGeometry(0.85, 16),
+                new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.25, depthWrite: false })
+            );
+            playerShadow.rotation.x = -Math.PI / 2;
+            playerShadow.position.set(0, 0.04, 7.5);
+            scene.add(playerShadow);
+        }
+
+        function buildDrone() {
+            droneGroup = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 1.3), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+            droneGroup.add(body);
+            const eye = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.15), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+            eye.position.set(0, 0, 0.68);
+            droneGroup.add(eye);
+
+            const rMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]].forEach(([rx, rz]) => {
+                const r = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.06, 0.14), rMat);
+                r.position.set(rx, 0.24, rz);
+                droneGroup.add(r);
+                droneRotors.push(r);
+            });
+
+            droneGroup.position.set(-28, 12, -8);
+            droneGroup.visible = false;
+            scene.add(droneGroup);
+        }
+
+        function syncStaffNPCs() {
+            STAFF_ROLES.forEach((role, idx) => {
+                const hired = (state.staff[role.id] || 0) > 0;
+                let npc = staffNPCs.find(n => n.id === role.id);
+                if (hired && !npc) {
+                    const g = new THREE.Group();
+                    const headMat = new THREE.MeshLambertMaterial({ color: 0xfde047 });
+                    const shirtMat = new THREE.MeshLambertMaterial({ color: role.shirt });
+                    const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+                    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.1, 0.5), shirtMat); torso.position.y = 1.5; g.add(torso);
+                    const head = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.78, 0.78), headMat); head.position.y = 2.48; g.add(head);
+                    const hat = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.22, 0.86), new THREE.MeshLambertMaterial({ color: role.hat })); hat.position.y = 2.94; g.add(hat);
+                    const aL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.34), headMat); aL.position.set(-0.66, 1.5, 0);
+                    const aR = aL.clone(); aR.position.x = 0.66;
+                    const lL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.9, 0.36), pantsMat); lL.position.set(-0.22, 0.45, 0);
+                    const lR = lL.clone(); lR.position.x = 0.22;
+                    g.add(aL, aR, lL, lR);
+                    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.72, 12), new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.2, depthWrite: false }));
+                    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
+
+                    g.position.set(-6 + idx * 4, 0, 5 + (idx % 2) * 3);
+                    scene.add(g);
+                    staffNPCs.push({ id: role.id, group: g, armL: aL, armR: aR, legL: lL, legR: lR, targetX: g.position.x, targetZ: g.position.z, waitT: 0.5, phase: idx });
+                }
+            });
+        }
+
+        function buildStations() {
+            // Cash Collector Pad + Spinning Cash Stack
+            const cTex = createPadTexture('รับเงิน', '฿0', '#065f46', '#34d399');
+            cashCanvas = cTex.canvas; cashCtx = cTex.ctx;
+            cashPadMat = new THREE.MeshBasicMaterial({ map: cTex.tex });
+            const cashBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 2.2), new THREE.MeshLambertMaterial({ color: 0x047857 }));
+            cashBase.position.set(CASH_POS.x, 0.12, CASH_POS.z); scene.add(cashBase);
+            const cashTop = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.0), cashPadMat);
+            cashTop.rotation.x = -Math.PI / 2;
+            cashTop.position.set(CASH_POS.x, 0.25, CASH_POS.z); scene.add(cashTop);
+            staticPlatforms.push({ minX: CASH_POS.x - 2.2, maxX: CASH_POS.x + 2.2, minZ: CASH_POS.z - 1.1, maxZ: CASH_POS.z + 1.1, topY: 0.25 });
+
+            cashStackMesh = new THREE.Group();
+            const bill = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.45), new THREE.MeshLambertMaterial({ color: 0x22c55e }));
+            const band = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.37, 0.47), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+            cashStackMesh.add(bill, band);
+            cashStackMesh.position.set(CASH_POS.x, 1.3, CASH_POS.z);
+            scene.add(cashStackMesh);
+
+            // Order Kiosk Desk
+            const termG = new THREE.Group();
+            const tDesk = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.2, 1.4), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+            tDesk.position.y = 0.6; termG.add(tDesk);
+            [-0.75, 0.75].forEach(ox => {
+                const m = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.85, 0.12), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
+                m.position.set(ox, 1.65, -0.2); termG.add(m);
+                const s = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.72), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                s.position.set(ox, 1.65, -0.13); termG.add(s);
+            });
+            termG.position.copy(TERM_POS); scene.add(termG);
+
+            const termPad = new THREE.Mesh(
+                new THREE.PlaneGeometry(3.2, 1.3),
+                new THREE.MeshBasicMaterial({ map: createPadTexture('สั่งของ', '', '#0c4a6e', '#38bdf8').tex })
+            );
+            termPad.rotation.x = -Math.PI / 2;
+            termPad.position.set(TERM_POS.x, 0.04, TERM_POS.z + 2.2); scene.add(termPad);
+
+            // 3D Storage Shelf
+            const shelfG = new THREE.Group();
+            const fMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+            [[-1.6, -0.6], [1.6, -0.6], [-1.6, 0.6], [1.6, 0.6]].forEach(([x, z]) => {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.4, 0.14), fMat);
+                post.position.set(x, 1.7, z); shelfG.add(post);
+            });
+            [0.6, 1.7, 2.8].forEach(y => {
+                const plank = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 1.3), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
+                plank.position.y = y; shelfG.add(plank);
+            });
+            shelfItemsGroup = new THREE.Group();
+            shelfG.add(shelfItemsGroup);
+            shelfG.position.copy(SHELF_POS); scene.add(shelfG);
+
+            const shelfPad = new THREE.Mesh(
+                new THREE.PlaneGeometry(3.4, 1.3),
+                new THREE.MeshBasicMaterial({ map: createPadTexture('ชั้นวางของ', '', '#78350f', '#f59e0b').tex })
+            );
+            shelfPad.rotation.x = -Math.PI / 2;
+            shelfPad.position.set(SHELF_POS.x, 0.04, SHELF_POS.z + 1.8); scene.add(shelfPad);
+        }
+
+        function buildPCDesks() {
+            PC_DESKS.forEach((d, idx) => {
+                const g = new THREE.Group();
+                const shadow = new THREE.Mesh(
+                    new THREE.PlaneGeometry(3.8, 2.1),
+                    new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.18, depthWrite: false })
+                );
+                shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; g.add(shadow);
+
+                const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 1.7), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+                top.position.y = 1.3; g.add(top);
+
+                const legMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+                [[-1.5, -0.65], [1.5, -0.65], [-1.5, 0.65], [1.5, 0.65]].forEach(([lx, lz]) => {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.3, 0.16), legMat);
+                    leg.position.set(lx, 0.65, lz); g.add(leg);
+                });
+
+                const mon = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.95, 0.12), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
+                mon.position.set(-0.2, 2.0, -0.3); g.add(mon);
+                const scrMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+                const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.8), scrMat);
+                scr.position.set(-0.2, 2.0, -0.23); g.add(scr);
+
+                const caseMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+                const pc = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.3, 1.12), caseMat);
+                pc.position.set(1.1, 1.98, -0.1); g.add(pc);
+                const rgbMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+                const rgb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.05, 0.85), rgbMat);
+                rgb.position.set(0.72, 1.98, -0.1); g.add(rgb);
+
+                g.position.set(d.x, 0, d.z);
+                scene.add(g);
+                pcDeskGroups.push({ group: g, scrMat, rgbMat, caseMat, idx });
+            });
+        }
+
+        function syncPCVisuals() {
+            pcDeskGroups.forEach(d => {
+                const pc = state.pcs[d.idx];
+                d.group.visible = !!pc.unlocked;
+                if (pc.unlocked) {
+                    const caseTier = pc.parts.case || 0;
+                    const gpuTier = pc.parts.gpu || 0;
+                    const avg = Math.round((pc.parts.cpu + pc.parts.gpu + pc.parts.ram + pc.parts.case + pc.parts.cooler) / 5);
+                    d.caseMat.color.setHex(caseTier > 0 ? TIER_THEMES[caseTier].three : 0x1e293b);
+                    d.rgbMat.color.setHex(TIER_THEMES[Math.max(gpuTier, avg)].three);
+                    d.scrMat.color.setHex(TIER_THEMES[avg].three);
+                }
+            });
+        }
+
+        function buildFloorPads() {
+            FLOOR_PADS.forEach(pad => {
+                const pTex = createPadTexture(pad.label, `฿${fmt(pad.cost)}`, '#0f172a', pad.color);
+                const padMesh = new THREE.Mesh(
+                    new THREE.PlaneGeometry(3.4, 1.7),
+                    new THREE.MeshBasicMaterial({ map: pTex.tex })
+                );
+                padMesh.rotation.x = -Math.PI / 2;
+                padMesh.position.set(pad.x, 0.04, pad.z);
+                scene.add(padMesh);
+
+                let mesh = null;
+                if (pad.type === 'server') {
+                    const g = new THREE.Group();
+                    const rack = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.8, 1.6), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
+                    rack.position.y = 1.9; g.add(rack);
+                    for (let i = 0; i < 4; i++) {
+                        const led = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.08), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x00f0ff : 0x22c55e }));
+                        led.position.set(0, 1.0 + i * 0.75, 0.82); g.add(led);
+                    }
+                    g.position.set(pad.x, 0, pad.z);
+                    g.visible = false;
+                    scene.add(g);
+                    mesh = g;
+                } else if (pad.type === 'core') {
+                    const g = new THREE.Group();
+                    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.7, 20), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+                    ped.position.y = 0.35; g.add(ped);
+                    coreOrb = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 1), new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true }));
+                    coreOrb.position.y = 2.5; g.add(coreOrb);
+                    g.position.set(pad.x, 0, pad.z);
+                    g.visible = false;
+                    scene.add(g);
+                    mesh = g;
+                }
+
+                padObjs.push({ pad, padMesh, mesh });
+            });
+        }
+
+        function syncParcels3D() {
+            const active = new Set(state.deliveries.map(d => d.uid));
+            for (const [uid, entry] of parcelMeshes.entries()) {
+                if (!active.has(uid)) {
+                    scene.remove(entry.mesh);
+                    parcelMeshes.delete(uid);
+                }
+            }
+            state.deliveries.forEach(d => {
+                if (!parcelMeshes.has(d.uid)) {
+                    const slot = DELIVERY_SLOTS[d.slotIdx] || DELIVERY_SLOTS[0];
+                    const spec = getPartSpec(d.type, d.lvl);
+                    const g = new THREE.Group();
+                    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.1), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+                    box.position.y = 0.425; g.add(box);
+                    const tape = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.16, 0.28), new THREE.MeshBasicMaterial({ color: spec.color }));
+                    tape.position.y = 0.78; g.add(tape);
+                    g.position.set(slot.x, 5.2, slot.z);
+                    scene.add(g);
+                    parcelMeshes.set(d.uid, { mesh: g, dropT: 0, slot });
+                }
+            });
+        }
+
+        function syncShelf3D() {
+            while (shelfItemsGroup.children.length > 0) shelfItemsGroup.remove(shelfItemsGroup.children[0]);
+            const count = Math.min(12, state.shelf.length);
+            for (let i = 0; i < count; i++) {
+                const spec = getPartSpec(state.shelf[i].type, state.shelf[i].lvl);
+                const r = Math.floor(i / 4), c = i % 4;
+                const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.55), new THREE.MeshLambertMaterial({ color: spec.color }));
+                b.position.set(-1.1 + c * 0.73, 0.88 + r * 1.1, 0);
+                shelfItemsGroup.add(b);
+            }
+            const hudCnt = document.getElementById('hud-shelf-cnt');
+            if (hudCnt) hudCnt.textContent = state.shelf.length;
+        }
+
+        function syncHeld3D() {
+            const pill = document.getElementById('held-pill');
+            if (state.heldItem) {
+                const spec = getPartSpec(state.heldItem.type, state.heldItem.lvl);
+                heldMesh.visible = true;
+                heldMesh.material.color.setHex(spec.color);
+                document.getElementById('held-label').textContent = spec.label;
+                pill.classList.remove('hidden');
+            } else {
+                heldMesh.visible = false;
+                pill.classList.add('hidden');
+            }
+        }
+
+        /* ==========================================================================
+           7. DELIVERY COOLDOWN, DRONE DROP & INTERACTIVE ASSEMBLY MINI-GAME
+           ========================================================================== */
+        function orderPart(type, lvl) {
+            const spec = getPartSpec(type, lvl);
+            if (state.money < spec.cost) { SFX.err(); showToast('เงินไม่พอ'); return; }
+            if (state.inTransit.length + state.deliveries.length >= DELIVERY_SLOTS.length) {
+                SFX.err(); showToast('คิวจัดส่ง / โซนพัสดุเต็ม (12 ชิ้น)'); return;
+            }
+
+            const durSec = Math.max(2, Math.round(spec.del * getLogiTimeMult()));
+            state.money -= spec.cost;
+            state.inTransit.push({
+                uid: nextUid(),
+                type,
+                lvl,
+                startedAt: Date.now(),
+                endAt: Date.now() + durSec * 1000
+            });
+            SFX.buy();
+            updateHUD();
+            renderShopModal();
+            showToast(`สั่ง ${spec.label} แล้ว! โดรนจะมาส่งใน ${durSec} วิ`);
+            saveGame();
+        }
+
+        function processTimers() {
+            const now = Date.now();
+
+            // 1. Check In-Transit Deliveries
+            let deliveredAny = false;
+            for (let i = state.inTransit.length - 1; i >= 0; i--) {
+                const tr = state.inTransit[i];
+                if (now >= tr.endAt) {
+                    state.inTransit.splice(i, 1);
+                    deliveredAny = true;
+
+                    // If Logistics Auto-Unbox is enabled, put directly on Shelf
+                    if (state.autoUnbox && (state.staff.logi || 0) >= 1) {
+                        state.shelf.push({ uid: nextUid(), type: tr.type, lvl: tr.lvl });
+                        syncShelf3D();
+                        SFX.pop();
+                        showToast(`📦 พนักงานเก็บ ${getPartSpec(tr.type, tr.lvl).label} ลงชั้นวางแล้ว`);
+                    } else {
+                        const used = new Set(state.deliveries.map(d => d.slotIdx));
+                        let freeSlot = 0;
+                        for (let s = 0; s < DELIVERY_SLOTS.length; s++) {
+                            if (!used.has(s)) { freeSlot = s; break; }
+                        }
+                        const newBox = { uid: tr.uid, slotIdx: freeSlot, type: tr.type, lvl: tr.lvl };
+                        state.deliveries.push(newBox);
+                        droneQueue.push({ slotIdx: freeSlot, uid: tr.uid });
+                        syncParcels3D();
+                        SFX.pop();
+                        showToast(`🚁 โดรนส่ง ${getPartSpec(tr.type, tr.lvl).label} ลงช่อง #${freeSlot + 1} แล้ว!`);
+                    }
+                }
+            }
+            if (deliveredAny) saveGame();
+
+            // Update Delivery HUD Pill
+            const dPill = document.getElementById('hud-delivery-pill');
+            if (state.inTransit.length > 0) {
+                const next = state.inTransit.reduce((a, b) => a.endAt < b.endAt ? a : b);
+                const rem = Math.max(0, Math.ceil((next.endAt - now) / 1000));
+                document.getElementById('hud-delivery-text').textContent =
+                    `${getPartSpec(next.type, next.lvl).label} (${rem}วิ)` + (state.inTransit.length > 1 ? ` +${state.inTransit.length - 1}` : '');
+                dPill.classList.remove('hidden');
+            } else {
+                dPill.classList.add('hidden');
+            }
+
+            // 2. Check AI R&D Cooldown
+            if (state.aiActive && now >= state.aiActive.endAt) {
+                const prod = AI_PRODUCTS.find(p => p.id === state.aiActive.id);
+                state.aiActive = null;
+                if (prod) {
+                    const newLv = Math.min(10, (state.aiLevels[prod.id] || 0) + 1);
+                    state.aiLevels[prod.id] = newLv;
+                    const bonus = Math.floor(prod.pitchBonus * newLv * (1 + (state.staff.eng || 0) * 0.12));
+                    state.money += bonus;
+                    SFX.done();
+                    showCashFloat(bonus);
+                    showToast(`🎉 พัฒนา ${prod.name} Lv.${newLv} สำเร็จ! รับโบนัส Pitch ฿${fmt(bonus)}`);
+                    updateHUD();
+                    if (!document.getElementById('modal-ai').classList.contains('hidden')) renderAIModal();
+                    saveGame();
+                }
+            }
+        }
+
+        function openParcel(uid) {
+            const idx = state.deliveries.findIndex(d => d.uid === uid);
+            if (idx === -1) return;
+            const d = state.deliveries.splice(idx, 1)[0];
+            if (state.heldItem) {
+                state.shelf.push({ uid: nextUid(), type: state.heldItem.type, lvl: state.heldItem.lvl });
+            }
+            state.heldItem = { type: d.type, lvl: d.lvl };
+            SFX.pop();
+            syncParcels3D();
+            syncHeld3D();
+            syncShelf3D();
+            lastCtxKey = '';
+            saveGame();
+        }
+
+        // Interactive Assembly State
+        let asmState = null;
+
+        function startAssembly(deskIdx) {
+            if (!state.heldItem) return;
+            const pc = state.pcs[deskIdx];
+            if (!pc || !pc.unlocked) return;
+            const item = state.heldItem;
+            const oldLvl = pc.parts[item.type];
+            const heldSpec = getPartSpec(item.type, item.lvl);
+
+            if (oldLvl === item.lvl) {
+                SFX.err();
+                showToast(`ใส่ไม่ได้! คอม #${deskIdx + 1} มี ${heldSpec.label} อยู่แล้ว`);
+                return;
+            }
+
+            const totalScrews = Math.max(2, 4 - Math.floor((state.staff.tech || 0) / 2));
+            asmState = {
+                deskIdx,
+                item: { ...item },
+                oldLvl,
+                placed: false,
+                screwsTotal: totalScrews,
+                screwsDone: 0
+            };
+
+            closeModals();
+            document.getElementById('asm-title').textContent = `🔧 ประกอบ ${heldSpec.label} ลงคอม #${deskIdx + 1}`;
+            document.getElementById('asm-step-badge').textContent = 'ขั้นตอนที่ 1: แตะช่องสว่างเพื่อวางอะไหล่';
+            document.getElementById('asm-part-txt').textContent = `เปลี่ยนจาก v${oldLvl} → ${heldSpec.label}`;
+            document.getElementById('asm-screw-txt').textContent = `น็อต: 0/${totalScrews}`;
+
+            const slot = document.getElementById('asm-slot');
+            slot.className = 'relative z-10 w-44 h-24 rounded-xl border-2 border-dashed border-sky-400 bg-sky-500/10 flex flex-col items-center justify-center gap-1 pulse-glow transition-all';
+            slot.innerHTML = `<span class="text-sky-300 font-bold text-[11px]">แตะเพื่อวาง ${heldSpec.label}</span>`;
+            slot.disabled = false;
+
+            const screwsEl = document.getElementById('asm-screws');
+            screwsEl.classList.add('hidden');
+            screwsEl.innerHTML = '';
+            document.getElementById('asm-driver').classList.add('hidden');
+            document.getElementById('asm-flash').classList.add('hidden');
+
+            const m = document.getElementById('modal-assembly');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function asmPlacePart() {
+            if (!asmState || asmState.placed) return;
+            asmState.placed = true;
+            SFX.snap();
+
+            const spec = getPartSpec(asmState.item.type, asmState.item.lvl);
+            const slot = document.getElementById('asm-slot');
+            slot.className = 'relative z-10 w-44 h-24 rounded-xl border-2 border-solid bg-slate-900/95 flex items-center justify-center gap-2 anim-slide-in';
+            slot.style.borderColor = spec.hex;
+            slot.innerHTML = `${getPartSVG(spec.type, spec.lvl, 48)}<div class="text-left"><div class="font-bold text-[12px] text-white">${spec.label}</div><div class="text-[10px]" style="color:${spec.hex}">${spec.themeName}</div></div>`;
+            slot.disabled = true;
+
+            document.getElementById('asm-step-badge').textContent = `ขั้นตอนที่ 2: แตะขันน็อตให้ครบ ${asmState.screwsTotal} ตัว`;
+
+            const positions = [
+                { left: '24%', top: '18%' },
+                { left: '72%', top: '18%' },
+                { left: '24%', top: '74%' },
+                { left: '72%', top: '74%' }
+            ].slice(0, asmState.screwsTotal);
+
+            const screwsEl = document.getElementById('asm-screws');
+            screwsEl.classList.remove('hidden');
+            screwsEl.innerHTML = positions.map((pos, i) => `
+                <button id="asm-sc-${i}" onclick="asmTightenScrew(${i}, '${pos.left}', '${pos.top}')"
+                    class="pointer-events-auto absolute w-8 h-8 -ml-4 -mt-4 rounded-full bg-amber-400/95 border-2 border-white text-slate-950 font-bold text-sm flex items-center justify-center shadow-lg pulse-glow"
+                    style="left:${pos.left}; top:${pos.top};">⊕</button>
+            `).join('');
+        }
+
+        function asmTightenScrew(idx, leftPct, topPct) {
+            if (!asmState || !asmState.placed) return;
+            const btn = document.getElementById(`asm-sc-${idx}`);
+            if (!btn || btn.disabled) return;
+            btn.disabled = true;
+            btn.classList.remove('pulse-glow', 'bg-amber-400/95', 'text-slate-950');
+            btn.classList.add('bg-emerald-500', 'text-white', 'anim-screw-spin');
+            btn.textContent = '✓';
+
+            // Animate screwdriver over the screw
+            const drv = document.getElementById('asm-driver');
+            drv.style.left = leftPct;
+            drv.style.top = topPct;
+            drv.classList.remove('hidden');
+            drv.classList.remove('anim-screw-spin');
+            void drv.offsetWidth;
+            drv.classList.add('anim-screw-spin');
+
+            SFX.screw();
+            asmState.screwsDone++;
+            document.getElementById('asm-screw-txt').textContent = `น็อต: ${asmState.screwsDone}/${asmState.screwsTotal}`;
+
+            if (asmState.screwsDone >= asmState.screwsTotal) {
+                setTimeout(finishAssembly, 320);
+            }
+        }
+
+        function finishAssembly() {
+            if (!asmState) return;
+            const { deskIdx, item, oldLvl } = asmState;
+            const pc = state.pcs[deskIdx];
+            const spec = getPartSpec(item.type, item.lvl);
+
+            pc.parts[item.type] = item.lvl;
+            state.heldItem = null;
+            if (typeof oldLvl === 'number') {
+                state.shelf.push({ uid: nextUid(), type: item.type, lvl: oldLvl });
+            }
+
+            const flash = document.getElementById('asm-flash');
+            flash.classList.remove('hidden');
+            flash.classList.add('anim-flash');
+
+            SFX.done();
+            syncHeld3D();
+            syncPCVisuals();
+            syncShelf3D();
+            updateHUD();
+            lastCtxKey = '';
+            saveGame();
+
+            setTimeout(() => {
+                asmState = null;
+                closeModals();
+                showToast(`✅ ประกอบ ${spec.label} ลงคอม #${deskIdx + 1} สำเร็จ!`);
+            }, 420);
+        }
+
+        function storeHeldToShelf() {
+            if (!state.heldItem) return;
+            state.shelf.push({ uid: nextUid(), type: state.heldItem.type, lvl: state.heldItem.lvl });
+            state.heldItem = null;
+            SFX.pop();
+            syncHeld3D();
+            syncShelf3D();
+            lastCtxKey = '';
+            saveGame();
+        }
+
+        function pickFromShelf(uid) {
+            const idx = state.shelf.findIndex(s => s.uid === uid);
+            if (idx === -1) return;
+            const item = state.shelf.splice(idx, 1)[0];
+            if (state.heldItem) {
+                state.shelf.push({ uid: nextUid(), type: state.heldItem.type, lvl: state.heldItem.lvl });
+            }
+            state.heldItem = { type: item.type, lvl: item.lvl };
+            SFX.pop();
+            syncHeld3D();
+            syncShelf3D();
+            lastCtxKey = '';
+            closeModals();
+            saveGame();
+        }
+
+        function sellFromShelf(uid) {
+            const idx = state.shelf.findIndex(s => s.uid === uid);
+            if (idx === -1) return;
+            const item = state.shelf.splice(idx, 1)[0];
+            const refund = item.lvl === 0 ? 20 : Math.max(20, Math.floor(getPartSpec(item.type, item.lvl).cost * 0.55));
+            state.money += refund;
+            SFX.cash();
+            showCashFloat(refund);
+            syncShelf3D();
+            updateHUD();
+            renderShelfModal();
+            saveGame();
+        }
+
+        /* ==========================================================================
+           8. FULL ROBLOX CONTROLS (FREE-THUMB JOYSTICK + 360 ORBIT + PINCH + JUMP)
+           ========================================================================== */
+        const canvasWrap = document.getElementById('canvas-wrap');
+        let joyOrigin = { x: 70, y: stageH - 70 };
+        const joyVec = { x: 0, y: 0 };
+        const maxJoyRadius = 34;
+
+        const camPointers = new Map();
+        let lastPinchDist = null;
+
+        function triggerJump() {
+            if (isGrounded && !isTitleScreen) {
+                playerVY = 13.5;
+                isGrounded = false;
+                SFX.jump();
+            }
+        }
+
+        function zoomStep(delta) {
+            camDist = Math.max(6.0, Math.min(26.0, camDist + delta));
+        }
+
+        canvasWrap.addEventListener('pointerdown', e => {
+            if (isTitleScreen) return;
+            SFX.init();
+            const pt = toStagePoint(e.clientX, e.clientY);
+
+            if (pt.x < stageW * 0.5 && joyPtrId === null) {
+                joyPtrId = e.pointerId;
+                try { canvasWrap.setPointerCapture(e.pointerId); } catch (err) {}
+                joyOrigin = {
+                    x: Math.max(54, Math.min(stageW * 0.45, pt.x)),
+                    y: Math.max(54, Math.min(stageH - 54, pt.y))
+                };
+                joyBaseEl.style.left = `${joyOrigin.x}px`;
+                joyBaseEl.style.top = `${joyOrigin.y}px`;
+                joyBaseEl.style.opacity = '1';
+                joyKnobEl.style.transform = 'translate(0px, 0px)';
+                joyVec.x = 0; joyVec.y = 0;
+                return;
+            }
+
+            try { canvasWrap.setPointerCapture(e.pointerId); } catch (err) {}
+            camPointers.set(e.pointerId, { x: pt.x, y: pt.y });
+            if (camPointers.size === 2) {
+                const pts = Array.from(camPointers.values());
+                lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            }
+        });
+
+        canvasWrap.addEventListener('pointermove', e => {
+            if (isTitleScreen) return;
+            const pt = toStagePoint(e.clientX, e.clientY);
+
+            if (e.pointerId === joyPtrId) {
+                const dx = pt.x - joyOrigin.x;
+                const dy = pt.y - joyOrigin.y;
+                const d = Math.hypot(dx, dy);
+                if (d > maxJoyRadius) {
+                    const ux = dx / d, uy = dy / d;
+                    joyKnobEl.style.transform = `translate(${ux * maxJoyRadius}px, ${uy * maxJoyRadius}px)`;
+                    joyVec.x = ux; joyVec.y = uy;
+                } else {
+                    joyKnobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+                    joyVec.x = dx / maxJoyRadius; joyVec.y = dy / maxJoyRadius;
+                }
+                return;
+            }
+
+            if (camPointers.has(e.pointerId)) {
+                const prev = camPointers.get(e.pointerId);
+                const dx = pt.x - prev.x;
+                const dy = pt.y - prev.y;
+                camPointers.set(e.pointerId, { x: pt.x, y: pt.y });
+
+                if (camPointers.size === 1) {
+                    camYaw -= dx * 0.0068;
+                    camPitch = Math.max(0.16, Math.min(1.18, camPitch + dy * 0.0055));
+                } else if (camPointers.size === 2) {
+                    const pts = Array.from(camPointers.values());
+                    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                    if (lastPinchDist !== null) {
+                        camDist = Math.max(6.0, Math.min(26.0, camDist + (lastPinchDist - dist) * 0.045));
+                    }
+                    lastPinchDist = dist;
+                }
+            }
+        });
+
+        function releasePointer(e) {
+            if (e.pointerId === joyPtrId) {
+                joyPtrId = null;
+                joyVec.x = 0; joyVec.y = 0;
+                joyKnobEl.style.transform = 'translate(0px, 0px)';
+                joyBaseEl.style.left = '70px';
+                joyBaseEl.style.top = `${stageH - 70}px`;
+                joyBaseEl.style.opacity = '0.72';
+                return;
+            }
+            if (camPointers.has(e.pointerId)) {
+                camPointers.delete(e.pointerId);
+                if (camPointers.size < 2) lastPinchDist = null;
+            }
+        }
+        canvasWrap.addEventListener('pointerup', releasePointer);
+        canvasWrap.addEventListener('pointercancel', releasePointer);
+
+        canvasWrap.addEventListener('wheel', e => {
+            e.preventDefault();
+            zoomStep(e.deltaY > 0 ? 1.4 : -1.4);
+        }, { passive: false });
+
+        const keys = {};
+        window.addEventListener('keydown', e => {
+            if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+            const k = e.key.toLowerCase();
+            if (k === ' ') { e.preventDefault(); triggerJump(); return; }
+            keys[k] = true;
+        });
+        window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+        /* ==========================================================================
+           9. MODALS, HUD & SINGLE CONTEXTUAL ACTION BUTTON
+           ========================================================================== */
+        function showCashFloat(amt) {
+            const anchor = document.getElementById('cash-float-anchor');
+            while (anchor.children.length >= 2) anchor.firstChild.remove();
+            const el = document.createElement('div');
+            el.className = 'cash-float text-emerald-300 font-bold text-[11px] whitespace-nowrap';
+            el.textContent = `+฿${fmt(amt)}`;
+            anchor.appendChild(el);
+            setTimeout(() => el.remove(), 650);
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            box.innerHTML = `<div class="toast-pill hud-glass px-3 py-1 rounded-full text-white text-[11px] font-semibold whitespace-nowrap">${msg}</div>`;
+        }
+
+        function openModal(id) {
+            closeModals();
+            const m = document.getElementById(`modal-${id}`);
+            if (!m) return;
+            m.classList.remove('hidden'); m.classList.add('flex');
+            if (id === 'shop') renderShopModal();
+            if (id === 'shelf') renderShelfModal();
+            if (id === 'ai') renderAIModal();
+            if (id === 'staff') renderStaffModal();
+            if (id === 'settings') document.getElementById('reset-confirm-box').classList.add('hidden');
+        }
+
+        function toggleModal(id) {
+            const m = document.getElementById(`modal-${id}`);
+            if (!m) return;
+            const isOpen = !m.classList.contains('hidden');
+            if (isOpen) closeModals();
+            else openModal(id);
+        }
+
+        function closeModals() {
+            ['shop', 'shelf', 'assembly', 'pcspec', 'ai', 'staff', 'settings'].forEach(id => {
+                const m = document.getElementById(`modal-${id}`);
+                if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+            });
+        }
+
+        function openPCSpecModal(deskIdx) {
+            const pc = state.pcs[deskIdx];
+            if (!pc || !pc.unlocked) return;
+            closeModals();
+            let totalInc = 0, totalTF = 0;
+            const rows = PART_TYPES.map(pt => {
+                const s = getPartSpec(pt.id, pc.parts[pt.id]);
+                totalInc += s.inc;
+                totalTF += s.tf;
+                return `
+                    <div class="bg-slate-800/90 rounded-lg px-2.5 py-1.5 flex items-center justify-between border border-slate-700">
+                        <div class="flex items-center gap-2">
+                            ${getPartSVG(pt.id, s.lvl, 26)}
+                            <div>
+                                <div class="font-bold text-white text-[11px]">${s.label}</div>
+                                <div class="text-[9px]" style="color:${s.hex}">${s.themeName}</div>
+                            </div>
+                        </div>
+                        <div class="text-[10px] text-slate-300">+฿${fmt(s.inc)}/วิ • +${s.tf} TF</div>
+                    </div>
+                `;
+            }).join('');
+            document.getElementById('pcspec-title').textContent = `💻 สเปคคอม #${deskIdx + 1}`;
+            document.getElementById('pcspec-body').innerHTML = rows + `
+                <div class="pt-1.5 mt-1 border-t border-slate-700 flex justify-between font-bold text-[11px]">
+                    <span class="text-emerald-300">รายได้เครื่องนี้: +฿${fmt(totalInc)}/วิ</span>
+                    <span class="text-sky-300">พลังรวม: ${totalTF.toFixed(1)} TF</span>
+                </div>
+            `;
+            const m = document.getElementById('modal-pcspec');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function renderShopModal() {
+            document.getElementById('shop-cats').innerHTML = PART_TYPES.map(pt => `
+                <button onclick="selectedShopCat='${pt.id}'; renderShopModal();" class="px-2.5 py-2 rounded-lg text-left text-[11px] font-bold border ${selectedShopCat === pt.id ? 'bg-sky-500/25 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}">
+                    <div>${pt.name}</div>
+                    <div class="text-[9px] font-normal text-slate-400">${pt.th}</div>
+                </button>
+            `).join('');
+
+            document.getElementById('shop-tiers').innerHTML = PART_CATALOG[selectedShopCat].slice(1).map(t => {
+                const s = getPartSpec(selectedShopCat, t.lvl);
+                const ok = state.money >= s.cost;
+                const dur = Math.max(2, Math.round(s.del * getLogiTimeMult()));
+                return `
+                    <div class="bg-slate-800/90 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 border border-slate-700 text-[11px]">
+                        <div class="flex items-center gap-2.5">
+                            <div class="shrink-0 rounded-lg p-1 bg-slate-900/90 border" style="border-color:${s.hex}">${getPartSVG(selectedShopCat, t.lvl, 36)}</div>
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-bold text-white">${s.label}</span>
+                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold" style="background:${s.bg}; color:${s.hex};">${s.themeName}</span>
+                                </div>
+                                <div class="text-[10px] text-slate-300">+฿${fmt(s.inc)}/วิ • +${s.tf} TF • 🚁 ส่ง ${dur}วิ</div>
+                            </div>
+                        </div>
+                        <button onclick="orderPart('${selectedShopCat}',${t.lvl})" class="btn-press shrink-0 px-2.5 py-1.5 rounded-lg ${ok ? 'bg-sky-400 text-slate-950' : 'bg-slate-700 text-slate-400'} font-bold text-[11px]">฿${fmt(s.cost)}</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderShelfModal() {
+            document.getElementById('shelf-cnt').textContent = state.shelf.length;
+            const storeBtn = document.getElementById('shelf-store-btn');
+            if (storeBtn) storeBtn.classList.toggle('hidden', !state.heldItem);
+            const list = document.getElementById('shelf-list');
+            if (!state.shelf.length) {
+                list.innerHTML = `<div class="col-span-2 text-center py-6 text-slate-400">ยังไม่มีอะไหล่ในชั้นวาง</div>`;
+                return;
+            }
+            list.innerHTML = state.shelf.map(item => {
+                const s = getPartSpec(item.type, item.lvl);
+                const ref = item.lvl === 0 ? 20 : Math.max(20, Math.floor(s.cost * 0.55));
+                return `
+                    <div class="bg-slate-800 rounded-lg p-2 border border-slate-700 flex items-center justify-between gap-1.5">
+                        <div class="flex items-center gap-2">
+                            <div class="shrink-0">${getPartSVG(item.type, item.lvl, 30)}</div>
+                            <div>
+                                <div class="font-bold text-white text-[11px]">${s.label}</div>
+                                <div class="text-[9px]" style="color:${s.hex}">${s.themeName} • +${s.tf} TF</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <button onclick="pickFromShelf(${item.uid})" class="btn-press px-2 py-0.5 rounded bg-sky-400 text-slate-950 font-bold text-[10px]">✋ หยิบ</button>
+                            <button onclick="sellFromShelf(${item.uid})" class="btn-press px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-bold text-[10px]">💰 ฿${fmt(ref)}</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAIModal() {
+            const curTF = getTotalTFLOPS();
+            const now = Date.now();
+            document.getElementById('ai-clients-badge').textContent = `ลูกค้า: ${getTotalClients()} บริษัท`;
+
+            document.getElementById('ai-products-list').innerHTML = AI_PRODUCTS.map(p => {
+                const lv = state.aiLevels[p.id] || 0;
+                const cost = getAICost(p, lv);
+                const dur = getAIDevSeconds(p, lv);
+                const isDev = state.aiActive && state.aiActive.id === p.id;
+                const curInc = lv > 0 ? Math.floor(p.baseInc * lv * (1 + (lv - 1) * 0.25) * getSalesMult()) : 0;
+                const canAfford = state.money >= cost && curTF >= p.reqTF && !state.aiActive && lv < 10;
+
+                let btnHtml = '';
+                let progHtml = '';
+                if (isDev) {
+                    const total = Math.max(1, state.aiActive.endAt - state.aiActive.startedAt);
+                    const pct = Math.min(100, ((now - state.aiActive.startedAt) / total) * 100);
+                    const rem = Math.max(0, Math.ceil((state.aiActive.endAt - now) / 1000));
+                    progHtml = `<div class="w-full h-1.5 bg-slate-900 rounded-full mt-1 overflow-hidden"><div class="h-full bg-purple-400" style="width:${pct}%"></div></div>`;
+                    btnHtml = `<button disabled class="px-3 py-1.5 rounded-lg bg-purple-500/30 border border-purple-400 text-purple-200 font-bold text-[10px]">⏳ ${rem} วิ</button>`;
+                } else if (lv >= 10) {
+                    btnHtml = `<button disabled class="px-3 py-1.5 rounded-lg bg-emerald-500/25 border border-emerald-400 text-emerald-300 font-bold text-[10px]">MAX Lv.10</button>`;
+                } else if (curTF < p.reqTF) {
+                    btnHtml = `<button disabled class="px-3 py-1.5 rounded-lg bg-slate-700 text-rose-300 font-bold text-[10px]">ต้อง ${p.reqTF} TF</button>`;
+                } else {
+                    btnHtml = `<button onclick="startAIDev('${p.id}')" class="btn-press px-3 py-1.5 rounded-lg ${canAfford ? 'bg-purple-500 hover:bg-purple-400 text-white' : 'bg-slate-700 text-slate-400'} font-bold text-[10px]">${lv === 0 ? 'พัฒนา' : 'อัปเกรด'} ฿${fmt(cost)} (${dur}วิ)</button>`;
+                }
+
+                return `
+                    <div class="bg-slate-800/90 rounded-lg p-2.5 border border-slate-700 flex items-center justify-between gap-2">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-white text-[12px]">${p.name}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-purple-500/25 border border-purple-400/50 text-purple-200 font-bold text-[10px]">Lv.${lv}/10</span>
+                            </div>
+                            <div class="text-[10px] text-slate-300">${p.desc} • รายได้ปัจจุบัน: <span class="text-emerald-400 font-bold">+฿${fmt(curInc)}/วิ</span></div>
+                            ${progHtml}
+                        </div>
+                        <div class="shrink-0">${btnHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderStaffModal() {
+            document.getElementById('staff-list').innerHTML = STAFF_ROLES.map(r => {
+                const lv = state.staff[r.id] || 0;
+                const cost = getStaffCost(r, lv);
+                const ok = state.money >= cost && lv < 5;
+                const extraToggle = (r.id === 'logi' && lv >= 1)
+                    ? `<button onclick="toggleAutoUnbox()" class="btn-press mt-1.5 w-full py-1 rounded text-[10px] font-bold border ${state.autoUnbox ? 'bg-amber-400/25 border-amber-400 text-amber-200' : 'bg-slate-900 border-slate-600 text-slate-400'}">${state.autoUnbox ? '✅ ออโต้แกะกล่องลงชั้น: เปิด' : '⬜ ออโต้แกะกล่องลงชั้น: ปิด'}</button>`
+                    : '';
+                return `
+                    <div class="bg-slate-800/90 rounded-lg p-2.5 border border-slate-700 flex flex-col justify-between gap-1.5">
+                        <div>
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-white text-[12px]">${r.name}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold text-[10px]">Lv.${lv}/5</span>
+                            </div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">${r.desc}</div>
+                            ${extraToggle}
+                        </div>
+                        <button onclick="hireStaff('${r.id}')" ${lv >= 5 ? 'disabled' : ''} class="btn-press w-full py-1.5 rounded-lg font-bold text-[11px] ${lv >= 5 ? 'bg-slate-700 text-emerald-300' : (ok ? 'bg-emerald-400 text-slate-950' : 'bg-slate-700 text-slate-400')}">
+                            ${lv >= 5 ? 'ระดับสูงสุดแล้ว' : (lv === 0 ? `จ้างพนักงาน ฿${fmt(cost)}` : `อัปเกรด ฿${fmt(cost)}`)}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-money').textContent = `฿${fmt(state.money)}`;
+            document.getElementById('hud-income').textContent = `+฿${fmt(getIncomePerSec())}/วิ`;
+            document.getElementById('hud-tflops').textContent = `${getTotalTFLOPS()} TF`;
+            document.getElementById('hud-rank').textContent = `#${getGlobalRank()}`;
+            document.getElementById('hud-shelf-cnt').textContent = state.shelf.length;
+        }
+
+        let lastCtxKey = '';
+        function updateContextAction() {
+            const px = playerGroup.position.x, pz = playerGroup.position.z;
+            let key = '', html = '';
+
+            // 1. Nearest Parcel
+            let nearBox = null, minD = 2.6;
+            for (const d of state.deliveries) {
+                const s = DELIVERY_SLOTS[d.slotIdx] || DELIVERY_SLOTS[0];
+                const dist = Math.hypot(px - s.x, pz - s.z);
+                if (dist < minD) { minD = dist; nearBox = d; }
+            }
+            if (nearBox) {
+                const sp = getPartSpec(nearBox.type, nearBox.lvl);
+                key = `box-${nearBox.uid}`;
+                html = `<button onclick="openParcel(${nearBox.uid})" class="btn-press px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-[11px] border border-white/60">📦 เปิดกล่อง & หยิบ ${sp.label}</button>`;
+            }
+
+            // 2. Nearest Unlocked PC Desk
+            if (!key) {
+                let nearDesk = -1, minDD = 3.2;
+                PC_DESKS.forEach((d, idx) => {
+                    if (!state.pcs[idx].unlocked) return;
+                    const dist = Math.hypot(px - d.x, pz - d.z);
+                    if (dist < minDD) { minDD = dist; nearDesk = idx; }
+                });
+                if (nearDesk !== -1) {
+                    if (state.heldItem) {
+                        const pc = state.pcs[nearDesk];
+                        const installedLvl = pc.parts[state.heldItem.type];
+                        const heldSpec = getPartSpec(state.heldItem.type, state.heldItem.lvl);
+                        if (installedLvl === state.heldItem.lvl) {
+                            key = `pc-block-${nearDesk}-${state.heldItem.type}-${state.heldItem.lvl}`;
+                            html = `<button disabled class="px-3 py-1.5 rounded-xl bg-rose-600/95 text-white font-bold text-[11px] border border-rose-300/70 cursor-not-allowed">🚫 คอม #${nearDesk + 1} มี ${heldSpec.label} แล้ว</button>`;
+                        } else {
+                            key = `pc-asm-${nearDesk}-${state.heldItem.type}-${state.heldItem.lvl}-v${installedLvl}`;
+                            html = `<button onclick="startAssembly(${nearDesk})" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-bold text-[11px] border border-white/60">🔧 ประกอบ ${heldSpec.label} (คอม #${nearDesk + 1})</button>`;
+                        }
+                    } else {
+                        key = `pc-spec-${nearDesk}`;
+                        html = `<button onclick="openPCSpecModal(${nearDesk})" class="btn-press px-3 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-[11px] border border-white/60">💻 ดูสเปคคอม #${nearDesk + 1}</button>`;
+                    }
+                }
+            }
+
+            // 3. Shelf or Order Kiosk
+            if (!key && Math.hypot(px - SHELF_POS.x, pz - SHELF_POS.z) < 3.6) {
+                key = 'shelf';
+                html = `<button onclick="toggleModal('shelf')" class="btn-press px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-[11px] border border-white/60">🗄️ เปิดชั้นวาง</button>`;
+            }
+            if (!key && Math.hypot(px - TERM_POS.x, pz - TERM_POS.z) < 3.4) {
+                key = 'shop';
+                html = `<button onclick="toggleModal('shop')" class="btn-press px-3 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-[11px] border border-white/60">🛒 สั่งอะไหล่</button>`;
+            }
+
+            if (key !== lastCtxKey) {
+                lastCtxKey = key;
+                document.getElementById('context-slot').innerHTML = html;
+            }
+        }
+
+        /* ==========================================================================
+           10. 60 FPS MAIN LOOP (PLAYER, DRONE, STAFF NPCs, PHYSICS)
+           ========================================================================== */
+        let lastTime = performance.now();
+        let walkPhase = 0;
+        let lastBuyAt = 0;
+        let lastCashDrawAt = 0;
+        const targetCamPos = new THREE.Vector3();
+
+        function getGroundHeightAt(x, z, curY) {
+            let ground = 0;
+            for (const p of staticPlatforms) {
+                if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && curY >= p.topY - 0.35) {
+                    if (p.topY > ground) ground = p.topY;
+                }
+            }
+            for (const entry of parcelMeshes.values()) {
+                if (entry.dropT >= 1) {
+                    const s = entry.slot;
+                    if (Math.abs(x - s.x) < 0.72 && Math.abs(z - s.z) < 0.72 && curY >= 0.55) {
+                        if (0.86 > ground) ground = 0.86;
+                    }
+                }
+            }
+            return ground;
+        }
+
+        function updateDrone(dt) {
+            if (!activeDroneTask && droneQueue.length > 0) {
+                const task = droneQueue.shift();
+                const slot = DELIVERY_SLOTS[task.slotIdx] || DELIVERY_SLOTS[0];
+                activeDroneTask = { slot, t: 0 };
+                droneGroup.visible = true;
+                droneGroup.position.set(-28, 9.5, slot.z);
+            }
+            if (activeDroneTask) {
+                activeDroneTask.t += dt;
+                droneRotors.forEach(r => { r.rotation.y += dt * 28; });
+                const s = activeDroneTask.slot;
+                if (activeDroneTask.t < 0.8) {
+                    const p = activeDroneTask.t / 0.8;
+                    droneGroup.position.set(-28 + (s.x + 28) * p, 9.5 - 4.0 * p, s.z);
+                } else if (activeDroneTask.t < 1.3) {
+                    droneGroup.position.set(s.x, 5.5 + Math.sin(activeDroneTask.t * 14) * 0.15, s.z);
+                } else if (activeDroneTask.t < 2.2) {
+                    const p = (activeDroneTask.t - 1.3) / 0.9;
+                    droneGroup.position.set(s.x - 16 * p, 5.5 + 8 * p, s.z);
+                } else {
+                    droneGroup.visible = false;
+                    activeDroneTask = null;
+                }
+            }
+        }
+
+        function updateStaffNPCs(dt) {
+            staffNPCs.forEach(npc => {
+                const dx = npc.targetX - npc.group.position.x;
+                const dz = npc.targetZ - npc.group.position.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist < 0.35) {
+                    npc.waitT -= dt;
+                    npc.armL.rotation.x *= 0.85; npc.armR.rotation.x *= 0.85;
+                    npc.legL.rotation.x *= 0.85; npc.legR.rotation.x *= 0.85;
+                    if (npc.waitT <= 0) {
+                        npc.targetX = -12 + Math.random() * 24;
+                        npc.targetZ = -12 + Math.random() * 22;
+                        npc.waitT = 1.5 + Math.random() * 2.5;
+                    }
+                } else {
+                    const spd = 4.2;
+                    npc.group.position.x += (dx / dist) * spd * dt;
+                    npc.group.position.z += (dz / dist) * spd * dt;
+                    npc.group.rotation.y = Math.atan2(dx, dz);
+                    npc.phase += dt * 9;
+                    const sw = Math.sin(npc.phase) * 0.55;
+                    npc.armL.rotation.x = sw; npc.armR.rotation.x = -sw;
+                    npc.legL.rotation.x = -sw; npc.legR.rotation.x = sw;
+                }
+            });
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (isTitleScreen) {
+                titleOrbitAngle += dt * 0.22;
+                camera.position.set(Math.sin(titleOrbitAngle) * 21, 11.8, Math.cos(titleOrbitAngle) * 21);
+                camera.lookAt(0, 1.8, -2);
+                if (cashStackMesh) {
+                    cashStackMesh.rotation.y += dt * 1.8;
+                    cashStackMesh.position.y = 1.25 + Math.sin(now * 0.004) * 0.15;
+                }
+                if (coreOrb && coreOrb.parent.visible) coreOrb.rotation.y += dt * 1.1;
+                renderer.render(scene, camera);
+                return;
+            }
+
+            // Movement aligned with camera yaw
+            let ix = joyVec.x, iz = joyVec.y;
+            if (keys['w'] || keys['arrowup']) iz -= 1;
+            if (keys['s'] || keys['arrowdown']) iz += 1;
+            if (keys['a'] || keys['arrowleft']) ix -= 1;
+            if (keys['d'] || keys['arrowright']) ix += 1;
+
+            const mag = Math.hypot(ix, iz);
+            const isMoving = mag > 0.08;
+            if (isMoving) {
+                const nx = ix / Math.max(1, mag);
+                const nz = iz / Math.max(1, mag);
+                const mx = nx * Math.cos(camYaw) + nz * Math.sin(camYaw);
+                const mz = -nx * Math.sin(camYaw) + nz * Math.cos(camYaw);
+                const spd = 13.0;
+
+                playerGroup.position.x = Math.max(-21.6, Math.min(21.6, playerGroup.position.x + mx * spd * dt));
+                playerGroup.position.z = Math.max(-16.6, Math.min(16.6, playerGroup.position.z + mz * spd * dt));
+
+                const targetYaw = Math.atan2(mx, mz);
+                let diff = targetYaw - playerGroup.rotation.y;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                playerGroup.rotation.y += diff * Math.min(1, dt * 14);
+                walkPhase += dt * 13;
+            }
+
+            // Jump & Platform Physics
+            playerVY -= 34.0 * dt;
+            playerY += playerVY * dt;
+            const groundY = getGroundHeightAt(playerGroup.position.x, playerGroup.position.z, playerY);
+            if (playerY <= groundY) {
+                playerY = groundY;
+                playerVY = 0;
+                isGrounded = true;
+            } else {
+                isGrounded = false;
+            }
+            playerGroup.position.y = playerY;
+
+            playerShadow.position.set(playerGroup.position.x, groundY + 0.04, playerGroup.position.z);
+            const sScale = Math.max(0.45, 1 - (playerY - groundY) * 0.14);
+            playerShadow.scale.set(sScale, sScale, 1);
+
+            // Limb Animation
+            const swing = isMoving && isGrounded ? Math.sin(walkPhase) * 0.65 : 0;
+            const tArmL = state.heldItem ? -0.95 : (!isGrounded ? -2.3 : swing);
+            const tArmR = state.heldItem ? -0.95 : (!isGrounded ? -2.3 : -swing);
+            const tLegL = !isGrounded ? -0.4 : -swing;
+            const tLegR = !isGrounded ? 0.35 : swing;
+            const k = Math.min(1, dt * 16);
+            armL.rotation.x += (tArmL - armL.rotation.x) * k;
+            armR.rotation.x += (tArmR - armR.rotation.x) * k;
+            legL.rotation.x += (tLegL - legL.rotation.x) * k;
+            legR.rotation.x += (tLegR - legR.rotation.x) * k;
+
+            // 360 Orbit + Pitch + Zoom Camera
+            const horizDist = Math.cos(camPitch) * camDist;
+            const vertHeight = Math.sin(camPitch) * camDist;
+            targetCamPos.set(
+                playerGroup.position.x + Math.sin(camYaw) * horizDist,
+                playerGroup.position.y + 1.8 + vertHeight,
+                playerGroup.position.z + Math.cos(camYaw) * horizDist
+            );
+            camera.position.lerp(targetCamPos, Math.min(1, dt * 14));
+            camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.6, playerGroup.position.z);
+
+            // Passive Income & Cash Pad
+            state.storedCash += getIncomePerSec() * dt;
+            if (cashStackMesh) {
+                cashStackMesh.rotation.y += dt * 1.8;
+                cashStackMesh.position.y = 1.25 + Math.sin(now * 0.004) * 0.15;
+            }
+            if (Math.hypot(playerGroup.position.x - CASH_POS.x, playerGroup.position.z - CASH_POS.z) < 2.5 && state.storedCash >= 1) {
+                const amt = Math.floor(state.storedCash);
+                state.storedCash -= amt;
+                state.money += amt;
+                SFX.cash();
+                showCashFloat(amt);
+                updateHUD();
+                saveGame();
+            }
+
+            if (now - lastCashDrawAt > 450) {
+                const txt = `฿${fmt(state.storedCash)}`;
+                if (txt !== lastCashText) {
+                    lastCashText = txt;
+                    drawPadCanvas(cashCtx, 256, 128, 'รับเงิน', txt, '#065f46', '#34d399');
+                    cashPadMat.map.needsUpdate = true;
+                }
+                lastCashDrawAt = now;
+            }
+
+            // Smooth Parcel Drop
+            for (const entry of parcelMeshes.values()) {
+                if (entry.dropT < 1) {
+                    entry.dropT = Math.min(1, entry.dropT + dt * 2.6);
+                    const ease = 1 - Math.pow(1 - entry.dropT, 3);
+                    entry.mesh.position.y = 5.2 * (1 - ease);
+                }
+            }
+
+            // Unlockable Floor Pads
+            padObjs.forEach(po => {
+                const isUnlocked = po.pad.type === 'desk' ? !!state.pcs[po.pad.deskIdx].unlocked : !!state.unlocked[po.pad.id];
+                const reqOk = !po.pad.req || (po.pad.req.startsWith('pc') ? !!state.pcs[parseInt(po.pad.req.slice(2), 10) - 1].unlocked : !!state.unlocked[po.pad.req]);
+                const show = !isUnlocked && reqOk;
+                po.padMesh.visible = show;
+
+                if (show && Math.hypot(playerGroup.position.x - po.pad.x, playerGroup.position.z - po.pad.z) < 2.0 && now - lastBuyAt > 450) {
+                    if (state.money >= po.pad.cost) {
+                        lastBuyAt = now;
+                        state.money -= po.pad.cost;
+                        if (po.pad.type === 'desk') {
+                            state.pcs[po.pad.deskIdx].unlocked = true;
+                            syncPCVisuals();
+                        } else {
+                            state.unlocked[po.pad.id] = true;
+                            if (po.mesh) po.mesh.visible = true;
+                        }
+                        SFX.buy();
+                        showToast(`ปลดล็อก ${po.pad.label} แล้ว!`);
+                        updateHUD();
+                        saveGame();
+                    }
+                }
+            });
+
+            if (coreOrb && coreOrb.parent.visible) coreOrb.rotation.y += dt * 1.1;
+
+            updateDrone(dt);
+            updateStaffNPCs(dt);
+            updateContextAction();
+            renderer.render(scene, camera);
+        }
+
+        // Refresh live delivery & AI R&D timers
+        setInterval(() => {
+            processTimers();
+            const aiModal = document.getElementById('modal-ai');
+            if (aiModal && !aiModal.classList.contains('hidden')) renderAIModal();
+        }, 400);
+
+        window.onload = function () {
+            updateViewport();
+            loadGame();
+            init3D();
+            updateHUD();
+            processTimers();
+            const btnStart = document.getElementById('btn-start');
+            if (btnStart && hasExistingSave) btnStart.textContent = '▶ เล่นต่อ';
+            setInterval(saveGame, 3000);
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
